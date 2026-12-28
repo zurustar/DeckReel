@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -18,7 +20,9 @@ type Client struct {
 }
 
 func Local() Client {
-	return Client{"http://127.0.0.1:50021", &http.Client{Timeout: 120 * time.Second}}
+	return Client{"http://127.0.0.1:50021", &http.Client{Timeout: 120 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}}
 }
 
 type Speaker struct {
@@ -40,11 +44,17 @@ func (c Client) request(ctx context.Context, method, path string, body []byte) (
 	}
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return nil, err
+		// net/http includes the full query (the speaker notes) in URL errors.
+		for _, reason := range []error{context.Canceled, context.DeadlineExceeded} {
+			if errors.Is(err, reason) {
+				return nil, reason
+			}
+		}
+		return nil, fmt.Errorf("VOICEVOX %s: 通信に失敗しました", req.URL.Path)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("VOICEVOX %s: %s", req.URL.Path, resp.Status)
+		return nil, fmt.Errorf("VOICEVOX %s: HTTP %d", req.URL.Path, resp.StatusCode)
 	}
 	return io.ReadAll(resp.Body)
 }
@@ -60,7 +70,7 @@ func (c Client) Speakers(ctx context.Context) ([]Speaker, error) {
 }
 
 func (c Client) Synthesize(ctx context.Context, text string, style int, speed float64) ([]byte, error) {
-	if speed <= 0 {
+	if speed <= 0 || math.IsNaN(speed) || math.IsInf(speed, 0) {
 		return nil, fmt.Errorf("invalid speed")
 	}
 	speaker := "?speaker=" + strconv.Itoa(style)

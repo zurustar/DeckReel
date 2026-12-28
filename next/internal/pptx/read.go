@@ -61,14 +61,18 @@ func (a archive) links(part, kind string) (map[string]string, error) {
 		if !strings.HasSuffix(item.Type, "/"+kind) {
 			continue
 		}
-		if item.Mode == "External" || item.Target == "" || item.ID == "" || out[item.ID] != "" {
+		if item.Mode == "External" || strings.ContainsAny(item.Target, "\\?#:") || item.Target == "" || item.ID == "" || out[item.ID] != "" {
 			return nil, fmt.Errorf("invalid relationship in %s", name)
 		}
 		target := item.Target
 		if !strings.HasPrefix(target, "/") {
 			target = path.Join(path.Dir(part), target)
 		}
-		out[item.ID] = strings.TrimPrefix(target, "/")
+		target = path.Clean(strings.TrimPrefix(target, "/"))
+		if !fs.ValidPath(target) || target == "." {
+			return nil, fmt.Errorf("invalid target in %s", name)
+		}
+		out[item.ID] = target
 	}
 	return out, nil
 }
@@ -117,7 +121,7 @@ func (a archive) notes(part string) (string, error) {
 			}
 		}
 	}
-	return strings.Join(paragraphs, "\n"), nil
+	return strings.TrimSpace(strings.Join(paragraphs, "\n")), nil
 }
 
 func Read(filename string) ([]Slide, error) {
