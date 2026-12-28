@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><link rel="stylesheet" href="style.css">
+<title>DeckReel</title>
+<main>
+<header><strong>DeckReel</strong><small>MP4　/　1080p　/　2 fps</small></header>
+<fieldset id="settings">
+<button id="pick">PPTX をドロップ、またはクリックして選択</button>
+<label>話者<select id="voice"></select><button id="reload">再読込</button></label>
+<label>速度<input id="speed" type="range" min="0.5" max="2" step=".05" value="1"><output id="rate">1.00 倍</output></label>
+<label>空のノート<select id="empty"><option>3秒表示</option><option>除外</option></select></label>
+<label>読み辞書<button id="dict">JSON を選択</button><button id="clear">解除</button></label>
+<label>保存先<button id="save">入力と同じフォルダー</button></label>
+<label><input type="checkbox" id="overwrite">既存の動画を上書きする</label>
+</fieldset>
+<button id="create">動画を作成</button>
+<p role="status" id="status"></p>
+<details><summary>処理ログ</summary><pre id="log"></pre></details>
+</main><script src="app.js"></script></html>

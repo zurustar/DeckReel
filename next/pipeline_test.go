@@ -1,0 +1,36 @@
+package main
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestMovie(t *testing.T) {
+	root := os.Getenv("DECKREEL_FIXTURE")
+	if root == "" || os.Getenv("DECKREEL_MOVIE") != "1" {
+		t.Skip()
+	}
+	j := Job{Input: filepath.Join(root, "720.pptx"), Output: filepath.Join(root, "test.mp4"), Speed: 1, Style: 3, Overwrite: true}
+	for i := 0; i < 2; i++ {
+		hits := 0
+		err := convert(context.Background(), j, func(s string) {
+			t.Log(s)
+			if strings.Contains(s, "キャッシュを使用") {
+				hits++
+			}
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i == 1 && hits != 2 {
+			t.Fatal(hits)
+		}
+	}
+	j.Overwrite = false
+	if convert(context.Background(), j, func(string) {}) == nil {
+		t.Fatal("overwrite")
+	}
+}

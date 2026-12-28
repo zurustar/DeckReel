@@ -2,7 +2,7 @@
 
 ## 現在地
 
-[移植計画](migration-plan.md)の第1段階。現行 Swift 版は変更せず、GUI 専用の次世代版を `next/` で開発中。Mac 実機検証は未着手。
+[移植計画](migration-plan.md)の第2段階。現行 Swift 版は変更せず、GUI 専用の次世代版を `next/` で開発中。Mac 実機検証は未着手。
 
 Windows PowerPoint 16.0 build 20625 で [COM 検証スクリプト](../next/tests/export.ps1) を実行。16:9 は 1920×1080、4:3 は 1440×1080 の PNG を直接出力できた。両資料とも COM 側で非表示の2枚目を明示的にスキップ。Go で PPTX を読み、1・3枚目の番号とノート、対応する PNG ファイルの有無と実寸を確認した。通常終了時に検証資料を閉じて Quit を呼んだ。既存セッションとの共存や異常終了は未検証。
 
@@ -17,11 +17,11 @@ go test -v ./...
 
 ## VOICEVOX の実機確認
 
-Windows で VOICEVOX 0.27.0 を起動し、[Go クライアント](../next/internal/voicevox/client.go)から44人の話者を取得。ずんだもん（ノーマル、スタイル ID 3）で日本語のテスト文を合成し、24 kHz の WAV 応答を確認した。音声はメモリ上のみ。再確認する場合はエンジンを起動し、`next/` で `$env:DECKREEL_VOICEVOX = '1'` を設定して `go test -count=1 -v ./internal/voicevox` を実行する。PPTX との接続と MP4 生成は未実装。
+Windows で VOICEVOX 0.27.0 を起動し、[Go クライアント](../next/internal/voicevox/client.go)から44人の話者を取得。ずんだもん（ノーマル、スタイル ID 3）で日本語のテスト文を合成し、24 kHz の WAV 応答を確認した。音声はメモリ上のみ。再確認する場合はエンジンを起動し、`next/` で `$env:DECKREEL_VOICEVOX = '1'` を設定して `go test -count=1 -v ./internal/voicevox` を実行する。PPTX からの動画生成と再実行時のキャッシュ利用も確認済み。
 
 ## Windows で次に行うこと
 
-検証用 PowerShell からアプリ用の Go の SlideRenderer に進む。既存資料の保護、中止・失敗時の後処理、4:3 の左右に黒帯を加えた 1920×1080 への配置を確認する。[Slide.Export の公式仕様](https://learn.microsoft.com/en-us/office/vba/api/powerpoint.slide.export)を参照する。
+既存資料との共存、中止・異常終了、長尺資料での同期、出力後の再生・フォルダー表示、音声クレジット記録を確認・整備する。
 
 ## Mac が使えるようになったら
 

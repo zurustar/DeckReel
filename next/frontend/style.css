@@ -1,0 +1,21 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f6f8fb;color:#192843;font:14px/1.6 "Yu Gothic UI",sans-serif}
+main{max-width:720px;margin:auto;padding:24px 32px}
+header,label{display:flex;align-items:center;gap:12px}
+header{justify-content:space-between;margin-bottom:18px}
+strong{font:700 24px "Segoe UI";letter-spacing:-1px}
+small,summary{color:#54657b}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+button,select{background:white;color:inherit;font:inherit;border:1px solid #ccd5df;border-radius:8px;padding:8px 14px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button:hover{border-color:#077967}
+label{margin:12px 0}
+select,#speed,#dict,#save{flex:1;min-width:0}
+input{accent-color:#077967}
+#pick,#create{width:100%;font-weight:600}
+#pick{border:1px dashed #679e97;padding:30px 18px;color:#076a5d;background:#edf9f6}
+#pick:hover{background:#dbf4ee}
+#create{background:#087363;color:white;padding:12px;border:0}
+#create:hover{background:#065c4e}
+button:disabled{opacity:.6}
+pre,p{overflow-wrap:anywhere;white-space:pre-wrap}
+summary{cursor:pointer}
