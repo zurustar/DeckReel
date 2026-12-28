@@ -42,21 +42,25 @@ func (a *App) Cancel() {
 		a.cancel()
 	}
 }
-func (a *App) Create(job Job) error {
+func (a *App) Create(job Job) (string, error) {
 	a.mu.Lock()
 	if a.cancel != nil {
 		a.mu.Unlock()
-		return errors.New("処理中です")
+		return "", errors.New("処理中です")
 	}
 	ctx, cancel := context.WithCancel(a.ctx)
 	a.cancel = cancel
 	a.mu.Unlock()
 	defer func() { cancel(); a.mu.Lock(); a.cancel = nil; a.mu.Unlock() }()
+	job.checkCredit = true
 	err := convert(ctx, job, func(msg string) { runtime.EventsEmit(a.ctx, "progress", msg) })
 	if err != nil && ctx.Err() != nil {
-		return errors.New("中止しました")
+		return "", errors.New("中止しました")
 	}
-	return err
+	if warning, ok := err.(creditWarning); ok {
+		return string(warning), nil
+	}
+	return "", err
 }
 func main() {
 	app := &App{}

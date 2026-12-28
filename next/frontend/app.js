@@ -48,8 +48,21 @@ $("create").onclick = async () => {
   $("create").textContent = "中止";
   $("log").textContent = "";
   try {
-    await api.Create({Input:input, Output:output, Dictionary:dictionary, Style:+$("voice").value,
-      Width:+$("width").value, Speed:+$("speed").value, Skip:$("empty").selectedIndex === 1, Overwrite:$("overwrite").checked});
+    const job = {Input:input, Output:output, Dictionary:dictionary, Style:+$("voice").value,
+      Width:+$("width").value, Speed:+$("speed").value, Skip:$("empty").selectedIndex === 1, Overwrite:$("overwrite").checked};
+    let credit;
+    while ((credit = await api.Create(job))) {
+      const dialog = $("credit");
+      $("candidate").textContent = credit;
+      $("copyCredit").textContent = "表記例をコピー";
+      dialog.returnValue = "back";
+      await new Promise(resolve => {
+        dialog.addEventListener("close",resolve,{once:true});
+        dialog.showModal();
+      });
+      if (dialog.returnValue !== "continue") return report("動画の作成を取りやめました");
+      job.ConfirmedCredit = credit;
+    }
     report("保存しました　" + output);
   } catch (error) { report(String(error)); }
   finally { busy = $("settings").disabled = false; $("create").textContent = "動画を作成"; }
@@ -61,12 +74,14 @@ $("help").onclick = () => {
   $("copy").textContent = "例をコピー";
   $("guide").showModal();
 };
-$("copy").onclick = async () => {
+async function copyText(button,source) {
   try {
-    await window.runtime.ClipboardSetText($("example").textContent);
-    $("copy").textContent = "コピーしました";
-  } catch { $("copy").textContent = "手動でコピーしてください"; }
-};
+    await window.runtime.ClipboardSetText($(source).textContent);
+    $(button).textContent = "コピーしました";
+  } catch { $(button).textContent = "手動でコピーしてください"; }
+}
+$("copy").onclick = () => copyText("copy","example");
+$("copyCredit").onclick = () => copyText("copyCredit","candidate");
 $("tools").onclick = () => $("updates").showModal();
 let latest = "";
 async function refresh(action) {

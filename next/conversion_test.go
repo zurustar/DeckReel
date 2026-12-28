@@ -163,7 +163,7 @@ func TestCancel(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	a := App{ctx: t.Context(), cancel: cancel}
 	defer cancel()
-	if e := a.Create(Job{}); e == nil || e.Error() != "処理中です" {
+	if _, e := a.Create(Job{}); e == nil || e.Error() != "処理中です" {
 		t.Fatal(e)
 	}
 	a.Cancel()
@@ -264,5 +264,42 @@ func TestDictionary(t *testing.T) {
 	}
 	if got := script(" \tA　 B\r\nC\rD\n ", nil); got != "A B\nC\nD" {
 		t.Fatal(got)
+	}
+}
+
+func TestCredit(t *testing.T) {
+	for _, tc := range []struct {
+		name, text         string
+		hidden, skip, warn bool
+	}{
+		{"missing", "", false, false, true},
+		{"present", "VOICEVOX:声", false, false, false},
+		{"variant", "voicevox ：　声", false, false, false},
+		{"wrong speaker", "VOICEVOX:別", false, false, true},
+		{"hidden", "VOICEVOX:声", true, false, true},
+		{"excluded", "VOICEVOX:声", false, true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture(t)
+			f.job.checkCredit = true
+			f.slides[0].Notes = "VOICEVOX:声"
+			f.slides[3].Text = tc.text
+			f.slides[3].Hidden = tc.hidden
+			f.job.Skip = tc.skip
+			e := f.run(t)
+			if tc.warn {
+				if e != creditWarning("VOICEVOX:声") || f.clips != 0 || len(f.spoken) != 0 {
+					t.Fatal(e)
+				}
+				f.job.ConfirmedCredit = e.Error()
+				e = f.run(t)
+			}
+			if e != nil {
+				t.Fatal(e)
+			}
+		})
+	}
+	if missingCredit([]pptx.Slide{{Position: 1}}, "声") != "" {
+		t.Fatal("silent slide")
 	}
 }

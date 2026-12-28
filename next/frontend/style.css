@@ -6,8 +6,9 @@ dialog{width:min(500px,92vw);border:none;border-radius:14px;padding:24px;color:i
 dialog::backdrop{background:#13274166}
 h2{font-size:19px;margin:0 0 14px}
 form{justify-content:flex-end;margin-top:18px}
-#example{padding:14px;background:#edf9f6;border-radius:8px}
-#install,#copy{background:#087363;color:white}
+#example,#candidate{padding:14px;background:#edf9f6;border-radius:8px}
+#install,#copy,#continue{background:#087363;color:white}
+#credit form{flex-wrap:wrap}
 #tools{font-size:13px;padding:5px 10px}
 header{justify-content:space-between;margin-bottom:18px}
 strong{font:700 24px "Segoe UI";letter-spacing:-1px}

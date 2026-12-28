@@ -17,6 +17,39 @@ type Slide struct {
 	Position int
 	Hidden   bool
 	Notes    string
+	Text     string
+}
+
+// Read text runs in the slide shape tree, including groups and tables.
+type shapeText string
+
+func (s *shapeText) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
+	var b strings.Builder
+	for depth := 1; depth > 0; {
+		token, e := d.Token()
+		if e != nil {
+			return e
+		}
+		switch t := token.(type) {
+		case xml.StartElement:
+			if t.Name.Local == "t" {
+				var text string
+				if e = d.DecodeElement(&text, &t); e != nil {
+					return e
+				}
+				b.WriteString(text)
+			} else {
+				depth++
+			}
+		case xml.EndElement:
+			if t.Name.Local == "p" {
+				b.WriteByte('\n')
+			}
+			depth--
+		}
+	}
+	*s = shapeText(b.String())
+	return nil
 }
 
 type archive struct{ *zip.Reader }
@@ -168,12 +201,14 @@ func Read(filename string) ([]Slide, error) {
 		}
 		seen[s.ID] = true
 		var slide struct {
-			Show string `xml:"show,attr"`
+			Show string    `xml:"show,attr"`
+			Text shapeText `xml:"cSld>spTree"`
 		}
 		if err := a.read(part, &slide); err != nil {
 			return nil, err
 		}
 		s.Position = i + 1
+		s.Text = string(slide.Text)
 		s.Hidden = slide.Show == "0" || slide.Show == "false"
 		s.Notes, err = a.notes(part)
 		if err != nil {

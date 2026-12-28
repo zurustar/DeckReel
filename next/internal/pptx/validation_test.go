@@ -52,7 +52,7 @@ func TestNotesAndSections(t *testing.T) {
 	for label, method := range map[string]uint16{"stored": zip.Store, "compressed": zip.Deflate} {
 		t.Run(label, func(t *testing.T) {
 			got, e := Read(pack(t, sample(), method))
-			if e != nil || len(got) != 1 || got[0] != (Slide{300, 1, true, "A & B\n日本語\nEnd"}) {
+			if e != nil || len(got) != 1 || got[0] != (Slide{ID: 300, Position: 1, Hidden: true, Notes: "A & B\n日本語\nEnd"}) {
 				t.Fatalf("%+v %v", got, e)
 			}
 		})
@@ -92,5 +92,14 @@ func TestBadArchive(t *testing.T) {
 	}
 	if _, e = Read(file); e == nil {
 		t.Fatal("CRC")
+	}
+}
+
+func TestSlideText(t *testing.T) {
+	m := sample()
+	m[slide] = `<sld><cSld><spTree><grpSp><sp><txBody><p><r><t>VOICE</t></r><r><t>VOX:声</t></r></p></txBody></sp></grpSp></spTree></cSld><ext><t>ignored</t></ext></sld>`
+	slides, e := Read(pack(t, m, zip.Deflate))
+	if e != nil || len(slides) != 1 || slides[0].Text != "VOICEVOX:声\n" {
+		t.Fatal(slides, e)
 	}
 }

@@ -17,12 +17,36 @@ import (
 )
 
 type Job struct {
+	ConfirmedCredit           string
+	checkCredit               bool
 	Input, Output, Dictionary string
 	Style                     int
 	Width                     int
 	Speed                     float64
 	Skip, Overwrite           bool
 }
+type creditWarning string
+
+func (c creditWarning) Error() string { return string(c) }
+func missingCredit(slides []pptx.Slide, speaker string) string {
+	normalize := func(s string) string {
+		return strings.ToUpper(strings.Join(strings.Fields(strings.ReplaceAll(s, "：", ":")), ""))
+	}
+	credit := "VOICEVOX:" + speaker
+	want := normalize(credit)
+	narrated := false
+	for _, s := range slides {
+		if strings.Contains(normalize(s.Text), want) {
+			return ""
+		}
+		narrated = narrated || s.Notes != ""
+	}
+	if narrated {
+		return credit
+	}
+	return ""
+}
+
 type reading struct {
 	From string
 	To   *string
@@ -125,15 +149,22 @@ func (p pipeline) convert(ctx context.Context, j Job, log func(string)) error {
 		return errors.New("VOICEVOX に接続できません")
 	}
 	voice := ""
+	var speaker string
 	for _, sp := range list {
 		for _, st := range sp.Styles {
 			if st.ID == j.Style {
+				speaker = sp.Name
 				voice = sp.Name + "（" + st.Name + "）"
 			}
 		}
 	}
 	if voice == "" {
 		return errors.New("選択した話者が見つかりません")
+	}
+	if j.checkCredit {
+		if c := missingCredit(selected, speaker); c != "" && c != j.ConfirmedCredit {
+			return creditWarning(c)
+		}
 	}
 	root, e := os.UserCacheDir()
 	if e != nil {
