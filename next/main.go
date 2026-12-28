@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"deckreel/internal/fftools"
 	"deckreel/internal/voicevox"
 	"embed"
 	"errors"
@@ -82,7 +83,7 @@ func main() {
 	}
 }
 func unpack(dir string) error {
-	for _, n := range []string{"ffmpeg.exe", "ffprobe.exe"} {
+	for _, n := range fftools.Names {
 		b, e := tools.ReadFile("work/bin/" + n)
 		if e != nil {
 			return e

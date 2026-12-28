@@ -1,7 +1,14 @@
 *{box-sizing:border-box}
 body{margin:0;background:#f6f8fb;color:#192843;font:14px/1.6 "Yu Gothic UI",sans-serif}
 main{max-width:720px;margin:auto;padding:24px 32px}
-header,label{display:flex;align-items:center;gap:12px}
+header,label,.row,form{display:flex;align-items:center;gap:12px}
+dialog{width:min(500px,92vw);border:none;border-radius:14px;padding:24px;color:inherit}
+dialog::backdrop{background:#13274166}
+h2{font-size:19px;margin:0 0 14px}
+form{justify-content:flex-end;margin-top:18px}
+#example{padding:14px;background:#edf9f6;border-radius:8px}
+#install,#copy{background:#087363;color:white}
+#tools{font-size:13px;padding:5px 10px}
 header{justify-content:space-between;margin-bottom:18px}
 strong{font:700 24px "Segoe UI";letter-spacing:-1px}
 small,summary{color:#54657b}

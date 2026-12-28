@@ -57,3 +57,35 @@ $("create").onclick = async () => {
 window.runtime.EventsOn("progress",report);
 window.runtime.OnFileDrop((x,y,files) => selectInput(files[0]),false);
 load();
+$("help").onclick = () => {
+  $("copy").textContent = "例をコピー";
+  $("guide").showModal();
+};
+$("copy").onclick = async () => {
+  try {
+    await window.runtime.ClipboardSetText($("example").textContent);
+    $("copy").textContent = "コピーしました";
+  } catch { $("copy").textContent = "手動でコピーしてください"; }
+};
+$("tools").onclick = () => $("updates").showModal();
+let latest = "";
+async function refresh(action) {
+  $("check").disabled = true;
+  $("install").hidden = true;
+  $("result").textContent = {local:"読み込み中…",check:"配布版を確認中…",install:"ダウンロードと検証中…"}[action];
+  try {
+    const info = action === "install" ? await api.UpdateTools(latest) : await api.ToolInfo(action === "check");
+    latest = info.Latest;
+    $("tools").textContent = "FFmpeg " + info.Current + (info.Available ? " ・更新あり" : "  ›");
+    $("current").textContent = "使用中のバージョン　" + info.Current;
+    $("result").textContent = !latest ? "更新は未確認です。" : info.Available ?
+      "バージョン " + latest + " に更新できます。" :
+      action === "install" ? "更新が完了しました。" : "新しい更新はありません。配布版 " + latest;
+    $("install").hidden = !info.Available;
+  } catch (error) {
+    $("result").textContent = "確認または更新に失敗しました。使用中の版は変更されません。\n" + error;
+  } finally { $("check").disabled = false; }
+}
+$("check").onclick = () => refresh("check");
+$("install").onclick = () => refresh("install");
+refresh("local");

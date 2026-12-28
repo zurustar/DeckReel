@@ -2,7 +2,7 @@
 <html lang="ja"><meta charset="utf-8"><link rel="stylesheet" href="style.css">
 <title>DeckReel</title>
 <main>
-<header><strong>DeckReel</strong><small>MP4　/　16:9　/　2 fps</small></header>
+<header><strong>DeckReel</strong><button id="tools">FFmpeg  …</button></header>
 <fieldset id="settings">
 <button id="pick">PPTX をドロップ、またはクリックして選択</button>
 <label>話者<select id="voice"></select><button id="reload">再読込</button></label>
@@ -14,11 +14,30 @@
 <option value="768">768 × 432</option>
 </select></label>
 <label>空のノート<select id="empty"><option>3秒表示</option><option>除外</option></select></label>
-<label>読み辞書<button id="dict">JSON を選択</button><button id="clear">解除</button></label>
+<div class="row">読み辞書<button id="dict">JSON を選択</button><button id="clear">解除</button><button id="help">書き方</button></div>
 <label>保存先<button id="save">入力と同じフォルダー</button></label>
 <label><input type="checkbox" id="overwrite">既存の動画を上書きする</label>
 </fieldset>
 <button id="create">動画を作成</button>
 <p role="status" id="status"></p>
 <details><summary>処理ログ</summary><pre id="log"></pre></details>
-</main><script src="app.js"></script></html>
+</main>
+<dialog id="guide" aria-labelledby="guideTitle">
+<h2 id="guideTitle">読み辞書の書き方</h2>
+<p>下の例をコピーして、UTF-8 のテキストファイルに貼り付け、<code>readings.json</code> として保存します。</p>
+<pre id="example">[
+  {"from": "API", "to": "エーピーアイ"},
+  {"from": "生成AI", "to": "せいせいエーアイ"}
+]</pre>
+<p><b>from</b> はノート内の文字列、<b>to</b> は読み方です。大文字と小文字を区別し、上から順に一致する箇所をすべて置き換えます。長い語を先に書くと、短い語との重複を避けられます。</p>
+<p>元のノートや VOICEVOX の辞書は変更しません。</p>
+<form method="dialog"><button type="button" id="copy">例をコピー</button><button>閉じる</button></form>
+</dialog>
+<dialog id="updates" aria-labelledby="toolsTitle">
+<h2 id="toolsTitle">FFmpeg と FFprobe</h2>
+<b id="current"></b>
+<p id="result" role="status">更新は未確認です。</p>
+<p>確認時と更新時のみ gyan.dev に接続します。更新版はこのユーザー専用に保存し、次の動画作成から使用します。</p>
+<form method="dialog"><button type="button" id="check">更新を確認</button><button type="button" id="install" hidden>更新する</button><button>閉じる</button></form>
+</dialog>
+<script src="app.js"></script></html>

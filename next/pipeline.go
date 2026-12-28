@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"deckreel/internal/fftools"
 	"deckreel/internal/pptx"
 	"deckreel/internal/voicevox"
 	"encoding/json"
@@ -129,7 +130,18 @@ func convert(ctx context.Context, j Job, log func(string)) error {
 	if len(images) != visible {
 		return errors.New("画像とスライドの数が一致しません")
 	}
-	if e = unpack(dir); e != nil {
+	toolRoot, e := updateRoot()
+	if e != nil {
+		return e
+	}
+	tool := active(toolRoot)
+	log("FFmpeg " + tool.Version)
+	if tool.Sum != "" {
+		e = fftools.Extract(tool.path(toolRoot), dir)
+	} else {
+		e = unpack(dir)
+	}
+	if e != nil {
 		return e
 	}
 	run := func(args ...string) error {
@@ -157,7 +169,7 @@ func convert(ctx context.Context, j Job, log func(string)) error {
 		if cfg.Width > j.Width || cfg.Height > height {
 			return errors.New("画像サイズが不正です")
 		}
-		key := fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("v3-2fps/%s/%x/%d/%g/%s/%s", filter, sha256.Sum256(data), j.Style, j.Speed, voice, s.Notes))))
+		key := fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("v3-2fps/%s/%s/%x/%d/%g/%s/%s", tool.Version, filter, sha256.Sum256(data), j.Style, j.Speed, voice, s.Notes))))
 		name := key + ".mov"
 		fmt.Fprintf(&manifest, "file '%s'\n", name)
 		path := filepath.Join(dir, name)
