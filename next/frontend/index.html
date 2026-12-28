@@ -2,11 +2,17 @@
 <html lang="ja"><meta charset="utf-8"><link rel="stylesheet" href="style.css">
 <title>DeckReel</title>
 <main>
-<header><strong>DeckReel</strong><small>MP4　/　1080p　/　2 fps</small></header>
+<header><strong>DeckReel</strong><small>MP4　/　16:9　/　2 fps</small></header>
 <fieldset id="settings">
 <button id="pick">PPTX をドロップ、またはクリックして選択</button>
 <label>話者<select id="voice"></select><button id="reload">再読込</button></label>
 <label>速度<input id="speed" type="range" min="0.5" max="2" step=".05" value="1"><output id="rate">1.00 倍</output></label>
+<label>解像度<select id="width">
+<option value="1920">1920 × 1080（フルHD）</option>
+<option value="1280">1280 × 720（HD）</option>
+<option value="960">960 × 540</option>
+<option value="768">768 × 432</option>
+</select></label>
 <label>空のノート<select id="empty"><option>3秒表示</option><option>除外</option></select></label>
 <label>読み辞書<button id="dict">JSON を選択</button><button id="clear">解除</button></label>
 <label>保存先<button id="save">入力と同じフォルダー</button></label>

@@ -49,7 +49,7 @@ $("create").onclick = async () => {
   $("log").textContent = "";
   try {
     await api.Create({Input:input, Output:output, Dictionary:dictionary, Style:+$("voice").value,
-      Speed:+$("speed").value, Skip:$("empty").selectedIndex === 1, Overwrite:$("overwrite").checked});
+      Width:+$("width").value, Speed:+$("speed").value, Skip:$("empty").selectedIndex === 1, Overwrite:$("overwrite").checked});
     report("保存しました　" + output);
   } catch (error) { report(String(error)); }
   finally { busy = $("settings").disabled = false; $("create").textContent = "動画を作成"; }

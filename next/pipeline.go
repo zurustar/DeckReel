@@ -18,6 +18,7 @@ import (
 type Job struct {
 	Input, Output, Dictionary string
 	Style                     int
+	Width                     int
 	Speed                     float64
 	Skip, Overwrite           bool
 }
@@ -38,6 +39,15 @@ func script(text string, rules []reading) string {
 	return strings.TrimSpace(text)
 }
 func convert(ctx context.Context, j Job, log func(string)) error {
+	switch j.Width {
+	case 0:
+		j.Width = 1920
+	case 1920, 1280, 960, 768:
+	default:
+		return errors.New("対応していない解像度です")
+	}
+	height := j.Width * 9 / 16
+	filter := fmt.Sprintf("pad=%d:%d:(ow-iw)/2:(oh-ih)/2:black,format=yuv420p", j.Width, height)
 	if !filepath.IsAbs(j.Input) || !strings.EqualFold(filepath.Ext(j.Input), ".pptx") || !filepath.IsAbs(j.Output) || !strings.EqualFold(filepath.Ext(j.Output), ".mp4") || j.Speed <= 0 {
 		return errors.New("入力、出力先、速度を確認してください")
 	}
@@ -106,7 +116,7 @@ func convert(ctx context.Context, j Job, log func(string)) error {
 	}
 	defer os.RemoveAll(dir)
 	log("PowerPoint から画像を出力中")
-	if e = render(ctx, dir, j.Input); e != nil {
+	if e = render(ctx, dir, j.Input, j.Width, height); e != nil {
 		return e
 	}
 	images, _ := filepath.Glob(filepath.Join(dir, "*.png"))
@@ -144,10 +154,10 @@ func convert(ctx context.Context, j Job, log func(string)) error {
 		if e != nil {
 			return e
 		}
-		if cfg.Width > 1920 || cfg.Height > 1080 {
+		if cfg.Width > j.Width || cfg.Height > height {
 			return errors.New("画像サイズが不正です")
 		}
-		key := fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("v3-2fps/%x/%d/%g/%s/%s", sha256.Sum256(data), j.Style, j.Speed, voice, s.Notes))))
+		key := fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("v3-2fps/%s/%x/%d/%g/%s/%s", filter, sha256.Sum256(data), j.Style, j.Speed, voice, s.Notes))))
 		name := key + ".mov"
 		fmt.Fprintf(&manifest, "file '%s'\n", name)
 		path := filepath.Join(dir, name)
@@ -168,7 +178,7 @@ func convert(ctx context.Context, j Job, log func(string)) error {
 			audio = []string{"-i", "voice.wav", "-af", "aresample=48000,apad=pad_dur=0.5,asetnsamples=n=24000:p=1"}
 		}
 		args := append([]string{"-loop", "1", "-framerate", "2", "-i", image}, audio...)
-		if e = run(append(args, "-vf", "pad=1920:1080:(ow-iw)/2:(oh-ih)/2:black,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-tune", "stillimage", "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "1", "-shortest", name)...); e != nil {
+		if e = run(append(args, "-vf", filter, "-c:v", "libx264", "-preset", "veryfast", "-tune", "stillimage", "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "1", "-shortest", name)...); e != nil {
 			return e
 		}
 		if e = os.Link(path, cached); e != nil && !os.IsExist(e) {
@@ -190,7 +200,7 @@ func convert(ctx context.Context, j Job, log func(string)) error {
 		return e
 	}
 	info, e := command(ctx, dir, filepath.Join(dir, "ffprobe.exe"), "-v", "error", "-show_entries", "stream=codec_name,width,height,avg_frame_rate", "-of", "csv=p=0", temp).Output()
-	if e != nil || !strings.Contains(string(info), "h264,1920,1080,2/1") || !strings.Contains(string(info), "aac") {
+	if e != nil || !strings.Contains(string(info), fmt.Sprintf("h264,%d,%d,2/1", j.Width, height)) || !strings.Contains(string(info), "aac") {
 		return errors.New("動画の検査に失敗しました")
 	}
 	if ctx.Err() != nil {
