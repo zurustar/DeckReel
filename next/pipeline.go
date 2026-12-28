@@ -39,7 +39,36 @@ func script(text string, rules []reading) string {
 	}
 	return strings.TrimSpace(text)
 }
+
+type pipeline struct {
+	read    func(string) ([]pptx.Slide, error)
+	render  func(context.Context, string, string, int, int) error
+	voice   voicevox.Client
+	prepare func(string) (string, error)
+	exec    func(context.Context, string, string, ...string) ([]byte, error)
+}
+
+func prepareTools(dir string) (string, error) {
+	root, e := updateRoot()
+	if e != nil {
+		return "", e
+	}
+	tool := active(root)
+	if tool.Sum != "" {
+		e = fftools.Extract(tool.path(root), dir)
+	} else {
+		e = unpack(dir)
+	}
+	return tool.Version, e
+}
 func convert(ctx context.Context, j Job, log func(string)) error {
+	p := pipeline{read: pptx.Read, render: render, voice: voicevox.Local(), prepare: prepareTools,
+		exec: func(ctx context.Context, dir, name string, args ...string) ([]byte, error) {
+			return command(ctx, dir, filepath.Join(dir, name), args...).CombinedOutput()
+		}}
+	return p.convert(ctx, j, log)
+}
+func (p pipeline) convert(ctx context.Context, j Job, log func(string)) error {
 	switch j.Width {
 	case 0:
 		j.Width = 1920
@@ -49,13 +78,16 @@ func convert(ctx context.Context, j Job, log func(string)) error {
 	}
 	height := j.Width * 9 / 16
 	filter := fmt.Sprintf("pad=%d:%d:(ow-iw)/2:(oh-ih)/2:black,format=yuv420p", j.Width, height)
-	if !filepath.IsAbs(j.Input) || !strings.EqualFold(filepath.Ext(j.Input), ".pptx") || !filepath.IsAbs(j.Output) || !strings.EqualFold(filepath.Ext(j.Output), ".mp4") || j.Speed <= 0 {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if !filepath.IsAbs(j.Input) || !strings.EqualFold(filepath.Ext(j.Input), ".pptx") || !filepath.IsAbs(j.Output) || !strings.EqualFold(filepath.Ext(j.Output), ".mp4") || !(j.Speed >= 0.5 && j.Speed <= 2) {
 		return errors.New("入力、出力先、速度を確認してください")
 	}
 	if _, e := os.Stat(j.Output); !j.Overwrite && !os.IsNotExist(e) {
 		return errors.New("出力先にファイルが存在します")
 	}
-	slides, e := pptx.Read(j.Input)
+	slides, e := p.read(j.Input)
 	if e != nil {
 		return e
 	}
@@ -87,7 +119,7 @@ func convert(ctx context.Context, j Job, log func(string)) error {
 	if len(selected) == 0 {
 		return errors.New("対象スライドがありません")
 	}
-	client := voicevox.Local()
+	client := p.voice
 	list, e := client.Speakers(ctx)
 	if e != nil {
 		return errors.New("VOICEVOX に接続できません")
@@ -117,7 +149,7 @@ func convert(ctx context.Context, j Job, log func(string)) error {
 	}
 	defer os.RemoveAll(dir)
 	log("PowerPoint から画像を出力中")
-	if e = render(ctx, dir, j.Input, j.Width, height); e != nil {
+	if e = p.render(ctx, dir, j.Input, j.Width, height); e != nil {
 		return e
 	}
 	images, _ := filepath.Glob(filepath.Join(dir, "*.png"))
@@ -130,22 +162,13 @@ func convert(ctx context.Context, j Job, log func(string)) error {
 	if len(images) != visible {
 		return errors.New("画像とスライドの数が一致しません")
 	}
-	toolRoot, e := updateRoot()
+	version, e := p.prepare(dir)
 	if e != nil {
 		return e
 	}
-	tool := active(toolRoot)
-	log("FFmpeg " + tool.Version)
-	if tool.Sum != "" {
-		e = fftools.Extract(tool.path(toolRoot), dir)
-	} else {
-		e = unpack(dir)
-	}
-	if e != nil {
-		return e
-	}
+	log("FFmpeg " + version)
 	run := func(args ...string) error {
-		b, e := command(ctx, dir, filepath.Join(dir, "ffmpeg.exe"), append([]string{"-nostdin", "-v", "error"}, args...)...).CombinedOutput()
+		b, e := p.exec(ctx, dir, "ffmpeg.exe", append([]string{"-nostdin", "-v", "error"}, args...)...)
 		if e != nil {
 			return fmt.Errorf("FFmpeg: %w %s", e, b)
 		}
@@ -169,12 +192,12 @@ func convert(ctx context.Context, j Job, log func(string)) error {
 		if cfg.Width > j.Width || cfg.Height > height {
 			return errors.New("画像サイズが不正です")
 		}
-		key := fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("v3-2fps/%s/%s/%x/%d/%g/%s/%s", tool.Version, filter, sha256.Sum256(data), j.Style, j.Speed, voice, s.Notes))))
+		key := fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("v3-2fps/%s/%s/%x/%d/%g/%s/%s", version, filter, sha256.Sum256(data), j.Style, j.Speed, voice, s.Notes))))
 		name := key + ".mov"
 		fmt.Fprintf(&manifest, "file '%s'\n", name)
 		path := filepath.Join(dir, name)
 		cached := filepath.Join(cache, name)
-		if _, err := os.Stat(path); err == nil || os.Link(cached, path) == nil {
+		if _, err := os.Stat(path); err == nil || restoreClip(cached, path) {
 			log("キャッシュを使用")
 			continue
 		}
@@ -193,7 +216,7 @@ func convert(ctx context.Context, j Job, log func(string)) error {
 		if e = run(append(args, "-vf", filter, "-c:v", "libx264", "-preset", "veryfast", "-tune", "stillimage", "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "1", "-shortest", name)...); e != nil {
 			return e
 		}
-		if e = os.Link(path, cached); e != nil && !os.IsExist(e) {
+		if e = storeClip(path, cached); e != nil {
 			log("キャッシュ保存を省略")
 		}
 	}
@@ -211,8 +234,14 @@ func convert(ctx context.Context, j Job, log func(string)) error {
 	if e = run("-y", "-f", "concat", "-i", "clips.txt", "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", temp); e != nil {
 		return e
 	}
-	info, e := command(ctx, dir, filepath.Join(dir, "ffprobe.exe"), "-v", "error", "-show_entries", "stream=codec_name,width,height,avg_frame_rate", "-of", "csv=p=0", temp).Output()
-	if e != nil || !strings.Contains(string(info), fmt.Sprintf("h264,%d,%d,2/1", j.Width, height)) || !strings.Contains(string(info), "aac") {
+	info, e := p.exec(ctx, dir, "ffprobe.exe", "-v", "error", "-show_entries", "stream=codec_name,width,height,avg_frame_rate", "-of", "csv=p=0", temp)
+	var video, audio bool
+	for _, line := range strings.Fields(string(info)) {
+		video = video || line == fmt.Sprintf("h264,%d,%d,2/1", j.Width, height)
+		codec, _, _ := strings.Cut(line, ",")
+		audio = audio || codec == "aac"
+	}
+	if e != nil || !video || !audio {
 		return errors.New("動画の検査に失敗しました")
 	}
 	if ctx.Err() != nil {
@@ -221,5 +250,5 @@ func convert(ctx context.Context, j Job, log func(string)) error {
 	if j.Overwrite {
 		return os.Rename(temp, j.Output)
 	}
-	return os.Link(temp, j.Output)
+	return publishNew(temp, j.Output)
 }

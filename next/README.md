@@ -32,6 +32,19 @@ VOICEVOX を起動して PPTX と話者を選択し、保存先を確認して�
 
 更新版は `%LOCALAPPDATA%\DeckReel\ffmpeg` に保存する。配布元の SHA256 と照合し、両ツールが指定版として起動できた場合に切り替える。更新は次の動画作成から有効。更新データが失われた場合やチェックサムが不一致の場合は同梱版を使う。DeckReel 本体と他のアプリの FFmpeg は変更しない。
 
+## 単体テスト
+
+Windows の新しい PowerShell で `next` に移動し、次を実行する。ビルド前でも実行できる。Go の依存モジュールを取得した後は外部通信や PowerPoint、VOICEVOX、FFmpeg のインストールは不要。下記の実機テスト用環境変数は設定しない。
+
+```powershell
+go test -count=1 -cover ./...
+go vet ./...
+```
+
+ファイル別に確認する場合は `go test -count=1 -coverprofile=coverage.out ./...` と `go tool cover -func coverage.out` を使う。カバレッジは Go の文を実行した割合。画面操作や動画の見た目は含まない。
+
+テスト用の PPTX はメモリ上で組み立て、音声 API と配布元の応答は模擬する。変換のテストでは外部アプリの呼び出しだけを差し替え、キャッシュの破損、再開、処理中止、出力先の競合を一時フォルダーで検証する。
+
 ## 実機テスト
 
 ビルド後、PowerPoint が閉じている状態で実行する。テストでは一時フォルダーに4種類の解像度で動画を生成し、出力形式とキャッシュの再利用を検証する。配布元への接続確認も行う場合は `$env:DECKREEL_CHECK = "1"` を設定する。
@@ -41,5 +54,6 @@ $result = .\tests\export.ps1
 $env:DECKREEL_FIXTURE = $result[0]
 $env:DECKREEL_VOICEVOX = "1"
 $env:DECKREEL_MOVIE = "1"
+$env:DECKREEL_INSTALL_TEST = "1"
 go test -tags "production,desktop" -count=1 ./...
 ```

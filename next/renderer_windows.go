@@ -32,6 +32,19 @@ try {
 } finally { $deck.Close() }
 `
 
+// MoveFile fails if another writer created the output after our initial check.
+func publishNew(from, to string) error {
+	src, e := syscall.UTF16PtrFromString(from)
+	if e != nil {
+		return e
+	}
+	dst, e := syscall.UTF16PtrFromString(to)
+	if e != nil {
+		return e
+	}
+	return syscall.MoveFile(src, dst)
+}
+
 func command(ctx context.Context, dir, program string, args ...string) *exec.Cmd {
 	c := exec.CommandContext(ctx, program, args...)
 	c.Dir = dir

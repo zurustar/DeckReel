@@ -13,7 +13,8 @@ func TestMovie(t *testing.T) {
 	if root == "" || os.Getenv("DECKREEL_MOVIE") != "1" {
 		t.Skip()
 	}
-	j := Job{Input: filepath.Join(root, "720.pptx"), Output: filepath.Join(t.TempDir(), "test.mp4"), Speed: 1, Style: 3, Overwrite: true}
+	t.Setenv("LocalAppData", t.TempDir())
+	j := Job{Input: filepath.Join(root, "720.pptx"), Output: filepath.Join(t.TempDir(), "test.mp4"), Speed: 1, Style: 3}
 	for i, width := range []int{0, 1280, 960, 768, 768} {
 		j.Width = width
 		t.Log("width", width)
@@ -27,7 +28,8 @@ func TestMovie(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if i == 4 && hits != 2 {
+		j.Overwrite = true
+		if i == 4 && hits != 2 || i < 4 && hits != 0 {
 			t.Fatal(hits)
 		}
 	}
