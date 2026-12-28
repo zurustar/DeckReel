@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"deckreel/internal/fftools"
-	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,9 +13,6 @@ import (
 	"strings"
 	"time"
 )
-
-//go:embed work/bin/version.txt
-var bundled string
 
 type release struct{ Version, Sum string }
 type ToolStatus struct {
@@ -95,6 +91,9 @@ func (a *App) UpdateTools(expected string) (ToolStatus, error) {
 
 // Publish the pointer only after both tools pass their smoke tests.
 func activate(ctx context.Context, root string, r release) error {
+	return install(root, r, func(dir string) error { return checkTools(ctx, dir, r.Version) })
+}
+func install(root string, r release, check func(string) error) error {
 	if !fftools.Verify(r.path(root), r.Sum) {
 		return errors.New("更新ファイルを検証できません")
 	}
@@ -106,13 +105,8 @@ func activate(ctx context.Context, root string, r release) error {
 	if e = fftools.Extract(r.path(root), dir); e != nil {
 		return e
 	}
-	ctx, cancel := context.WithTimeout(ctx, time.Minute)
-	defer cancel()
-	for _, name := range fftools.Names {
-		data, e := command(ctx, dir, filepath.Join(dir, name), "-version").Output()
-		if e != nil || !strings.HasPrefix(string(data), strings.TrimSuffix(name, ".exe")+" version "+r.Version+"-") {
-			return fmt.Errorf("%s のバージョン検証に失敗しました", name)
-		}
+	if e = check(dir); e != nil {
+		return e
 	}
 	if !newer(r.Version, active(root).Version) {
 		return errors.New("更新済みです")
@@ -126,4 +120,15 @@ func activate(ctx context.Context, root string, r release) error {
 		return e
 	}
 	return os.Rename(tmp, filepath.Join(root, "active.json"))
+}
+func checkTools(ctx context.Context, dir, expected string) error {
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	for _, name := range fftools.Names {
+		data, e := command(ctx, dir, filepath.Join(dir, name), "-version").Output()
+		if e != nil || !strings.HasPrefix(string(data), strings.TrimSuffix(name, ".exe")+" version "+expected+"-") {
+			return fmt.Errorf("%s のバージョン検証に失敗しました", name)
+		}
+	}
+	return nil
 }

@@ -13,17 +13,22 @@ func TestUpdate(t *testing.T) {
 	if !newer("10.0", "9.1") || newer("9.1", "9.1") || newer("9.0", "9.1") || newer("invalid", "9.1") {
 		t.Fatal("version comparison")
 	}
+}
+func TestInstallArchive(t *testing.T) {
+	if os.Getenv("DECKREEL_INSTALL_TEST") != "1" {
+		t.Skip("requires production build and cached archive")
+	}
 	root := t.TempDir()
 	sum, e := os.ReadFile("work/ffmpeg.zip.sha256")
 	if e != nil {
-		t.Skip("no cached archive")
+		t.Fatal(e)
 	}
 	r := release{bundled, string(sum)}
 	if !fftools.Valid(r.Sum) {
 		t.Fatal("invalid cache")
 	}
 	if e = os.Link("work/ffmpeg.zip", r.path(root)); e != nil {
-		t.Skip(e)
+		t.Fatal(e)
 	}
 	old := bundled
 	defer func() { bundled = old }()

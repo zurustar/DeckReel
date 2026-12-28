@@ -21,9 +21,6 @@ import (
 //go:embed frontend
 var web embed.FS
 
-//go:embed work/bin/*.exe
-var tools embed.FS
-
 type App struct {
 	ctx    context.Context
 	mu     sync.Mutex
