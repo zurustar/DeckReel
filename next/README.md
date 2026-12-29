@@ -1,19 +1,18 @@
-# DeckReel Windows 試作版
+# DeckReel 次世代試作版
 
-以下は現在の Windows 試作版の手順です。今後は[移植計画の共通化方針](../docs/migration-plan.md#共通化の方針)に従い、Windows・macOS ともに FFmpeg と FFprobe の同梱をやめ、アプリ内から初回インストールと更新を行う方式に移行します。
+Windows x64 と Apple Silicon Mac に対応する開発版です。両 OS とも FFmpeg と FFprobe は同梱せず、同じ画面から DeckReel 専用にインストールします。
 
-`next/` 内の DeckReel 次世代版には [GNU GPL バージョン3](LICENSE)（`GPL-3.0-only`）を適用します。外部ライブラリや同梱ツールには、それぞれのライセンスが適用されます。
+`next/` 内の DeckReel 次世代版には [GNU GPL バージョン3](LICENSE)（`GPL-3.0-only`）を適用します。外部ライブラリや外部ツールには、それぞれのライセンスが適用されます。
 
-Windows x64、Go 1.27.5、WebView2、デスクトップ版 PowerPoint、VOICEVOX で確認。PowerShell で `next` に移動して実行する。
+## ビルドと起動
 
-```powershell
-go run ./buildtools
-.\work\DeckReel.exe
-```
+Go 1.27.5、デスクトップ版 PowerPoint、VOICEVOX を使用します。Windows では WebView2、Mac ではビルドに Xcode Command Line Tools が必要です。`next/` で `go run ./buildtools` を実行し、Windows では `work/DeckReel.exe`、Mac では `work/DeckReel.app` を開きます。Mac 版はローカル検証用のアドホック署名です。
 
-通常ビルドは gyan.dev の FFmpeg release essentials の SHA256 を取得し、変更時だけ ZIP を再取得する。検証後に FFmpeg と FFprobe をアプリに埋め込む。取得済みの依存関係と ZIP を使う場合は `go run ./buildtools -offline`。Go の依存関係もローカルに必要。Node.js、Wails CLI は不要。
+Go の依存関係が揃っていれば `GOPROXY=off` の環境で `go run ./buildtools -offline` を使えます。Node.js、Wails CLI は不要です。
 
-VOICEVOX を起動して PPTX と話者を選択し、保存先を確認して「動画を作成」を押す。PowerShell の COM 操作で PowerPoint から画像を取得する。読み辞書は現行版と同じ JSON 配列を指定できる。スライドごとの映像と音声はユーザーのキャッシュディレクトリ内の DeckReel に残る。取り扱いに注意する。
+初回は「配布版を確認」→「インストール」を選びます。既存の有効な更新版がある場合はそのまま使えます。
+
+VOICEVOX を起動して PPTX と話者を選択し、保存先を確認して「動画を作成」を押す。Windows は PowerShell の COM 操作で画像を取得し、Mac は AppleScript で書き出した PDF を Core Graphics で画像化する。読み辞書は現行版と同じ JSON 配列を指定できる。スライドごとの映像と音声はユーザーのキャッシュディレクトリ内の DeckReel に残る。取り扱いに注意する。
 
 解像度は 1920×1080（初期値）、1280×720、960×540、768×432 から選択する。縦横比は 16:9、フレームレートは 2fps 固定。元の比率が異なる場合は黒い余白を付ける。48 kHz の音声では 24,000 サンプルが1フレームに相当する。読み上げ後に0.5秒を加え、次のフレーム境界まで無音で埋める。空ノートの表示は3秒固定または除外。音声は結合時に AAC に変換する。動画の公開前に使用した音声の規約とクレジットを確認する。
 
@@ -36,15 +35,17 @@ VOICEVOX を起動して PPTX と話者を選択し、保存先を確認して�
 
 上から順に大文字・小文字を区別して文字列を置換する。空の from は使えない。置換結果も次の規則の対象になる。元のノートと VOICEVOX の辞書は変更しない。
 
-## FFmpeg と FFprobe の更新
+## FFmpeg と FFprobe の導入・更新
 
-右上の FFmpeg のバージョンを押し、「更新を確認」を選ぶ。新しいリリースがあれば「更新する」で両方を取得できる。起動時と動画作成時に配布元への通信は行わない。
+起動時にローカルの保存データを検証し、使用中の版を右上に表示する。未導入・破損時はインストール画面が開く。更新する場合は右上のバージョンを押し、「更新を確認」→「更新する」を選ぶ。起動時や動画作成時に配布元への通信は行わない。
 
-更新版は `%LOCALAPPDATA%\DeckReel\ffmpeg` に保存する。配布元の SHA256 と照合し、両ツールが指定版として起動できた場合に切り替える。更新は次の動画作成から有効。更新データが失われた場合やチェックサムが不一致の場合は同梱版を使う。DeckReel 本体と他のアプリの FFmpeg は変更しない。
+Windows は [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) の共通 ZIP、Mac は [Martin Riedl](https://ffmpeg.martin-riedl.de/) の arm64 安定版 ZIP 2件を取得する。配布元の SHA256、両ツールの起動とバージョン、libx264 の有無を確認してから切り替える。更新失敗時は有効な旧版を維持する。システムや他のアプリの FFmpeg は変更しない。
+
+保存先は Windows が `%LOCALAPPDATA%\DeckReel\ffmpeg`、Mac が `~/Library/Caches/DeckReel/ffmpeg`。キャッシュを削除した場合は再インストールが必要。
 
 ## 単体テスト
 
-Windows の新しい PowerShell で `next` に移動し、次を実行する。ビルド前でも実行できる。Go の依存モジュールを取得した後は外部通信や PowerPoint、VOICEVOX、FFmpeg のインストールは不要。下記の実機テスト用環境変数は設定しない。
+ターミナルまたは PowerShell で `next` に移動し、次を実行する。ビルド前でも実行できる。Go の依存モジュールを取得した後は外部通信や PowerPoint、VOICEVOX、FFmpeg のインストールは不要。下記の実機テスト用環境変数は設定しない。
 
 ```powershell
 go test -count=1 -cover ./...
@@ -57,7 +58,9 @@ go vet ./...
 
 ## 実機テスト
 
-ビルド後、PowerPoint が閉じている状態で実行する。テストでは一時フォルダーに4種類の解像度で動画を生成し、出力形式とキャッシュの再利用を検証する。配布元への接続確認も行う場合は `$env:DECKREEL_CHECK = "1"` を設定する。
+両 OS で環境変数 `DECKREEL_INSTALL_TEST=1` を設定し、`go test -count=1 -v -run TestInstallArchive .` で一時フォルダーへの初回導入、短い動画の生成、再導入を検証できる。配布元への通信が発生する。
+
+以下は Windows 用。PowerPoint が閉じている状態で実行する。テストでは一時フォルダーに4種類の解像度で動画を生成し、出力形式とキャッシュの再利用を検証する。動画の実機テストも配布元からツールを取得する。
 
 ```powershell
 $result = .\tests\export.ps1

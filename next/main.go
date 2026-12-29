@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"deckreel/internal/fftools"
+
 	"deckreel/internal/voicevox"
 	"embed"
 	"errors"
@@ -13,7 +13,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"io/fs"
 	"os"
-	"path/filepath"
+
 	"strings"
 	"sync"
 )
@@ -82,16 +82,4 @@ func main() {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 	}
-}
-func unpack(dir string) error {
-	for _, n := range fftools.Names {
-		b, e := tools.ReadFile("work/bin/" + n)
-		if e != nil {
-			return e
-		}
-		if e = os.WriteFile(filepath.Join(dir, n), b, 0700); e != nil {
-			return e
-		}
-	}
-	return nil
 }

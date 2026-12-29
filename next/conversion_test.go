@@ -68,7 +68,7 @@ func newFixture(t *testing.T) *fixture {
 		return nil
 	}
 	f.exec = func(_ context.Context, dir, name string, args ...string) ([]byte, error) {
-		if name == "ffprobe.exe" {
+		if strings.TrimSuffix(name, ".exe") == "ffprobe" {
 			return []byte(f.probe), nil
 		}
 		dest := args[len(args)-1]

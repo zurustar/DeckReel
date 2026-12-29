@@ -78,12 +78,10 @@ func prepareTools(dir string) (string, error) {
 		return "", e
 	}
 	tool := active(root)
-	if tool.Sum != "" {
-		e = fftools.Extract(tool.path(root), dir)
-	} else {
-		e = unpack(dir)
+	if tool.Sum == "" {
+		return "", errors.New("FFmpeg と FFprobe をインストールしてください")
 	}
-	return tool.Version, e
+	return tool.Version, tool.extract(root, dir)
 }
 func convert(ctx context.Context, j Job, log func(string)) error {
 	p := pipeline{read: pptx.Read, render: render, voice: voicevox.Local(), prepare: prepareTools,
@@ -179,6 +177,11 @@ func (p pipeline) convert(ctx context.Context, j Job, log func(string)) error {
 		return e
 	}
 	defer os.RemoveAll(dir)
+	version, e := p.prepare(dir)
+	if e != nil {
+		return e
+	}
+	log("FFmpeg " + version)
 	log("PowerPoint から画像を出力中")
 	if e = p.render(ctx, dir, j.Input, j.Width, height); e != nil {
 		return e
@@ -193,13 +196,8 @@ func (p pipeline) convert(ctx context.Context, j Job, log func(string)) error {
 	if len(images) != visible {
 		return errors.New("画像とスライドの数が一致しません")
 	}
-	version, e := p.prepare(dir)
-	if e != nil {
-		return e
-	}
-	log("FFmpeg " + version)
 	run := func(args ...string) error {
-		b, e := p.exec(ctx, dir, "ffmpeg.exe", append([]string{"-nostdin", "-v", "error"}, args...)...)
+		b, e := p.exec(ctx, dir, fftools.Names[0], append([]string{"-nostdin", "-v", "error"}, args...)...)
 		if e != nil {
 			return fmt.Errorf("FFmpeg: %w %s", e, b)
 		}
@@ -265,7 +263,7 @@ func (p pipeline) convert(ctx context.Context, j Job, log func(string)) error {
 	if e = run("-y", "-f", "concat", "-i", "clips.txt", "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", temp); e != nil {
 		return e
 	}
-	info, e := p.exec(ctx, dir, "ffprobe.exe", "-v", "error", "-show_entries", "stream=codec_name,width,height,avg_frame_rate", "-of", "csv=p=0", temp)
+	info, e := p.exec(ctx, dir, fftools.Names[1], "-v", "error", "-show_entries", "stream=codec_name,width,height,avg_frame_rate", "-of", "csv=p=0", temp)
 	var video, audio bool
 	for _, line := range strings.Fields(string(info)) {
 		video = video || line == fmt.Sprintf("h264,%d,%d,2/1", j.Width, height)

@@ -3,7 +3,7 @@
 package main
 
 /*
-#cgo LDFLAGS: -framework CoreFoundation -framework CoreGraphics -framework ImageIO
+#cgo LDFLAGS: -framework CoreFoundation -framework CoreGraphics -framework ImageIO -framework UniformTypeIdentifiers
 #include <CoreFoundation/CoreFoundation.h>
 #include <CoreGraphics/CoreGraphics.h>
 #include <ImageIO/ImageIO.h>

@@ -1,4 +1,4 @@
-// Package fftools shares the Windows release checks between the builder and GUI.
+// Package fftools downloads and verifies FFmpeg distributions.
 package fftools
 
 import (
@@ -12,16 +12,56 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
+	"runtime"
 	"strings"
 	"time"
 )
 
 const URL = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip"
 
-var Names = []string{"ffmpeg.exe", "ffprobe.exe"}
+var Names = []string{binary("ffmpeg"), binary("ffprobe")}
 
-func fetch(ctx context.Context, suffix string, target io.Writer, limit int64) error {
-	req, e := http.NewRequestWithContext(ctx, "GET", URL+suffix, nil)
+func binary(name string) string {
+	if runtime.GOOS == "windows" {
+		return name + ".exe"
+	}
+	return name
+}
+
+const MacURL = "https://ffmpeg.martin-riedl.de/"
+
+type Source struct {
+	Version  string
+	Archives []string
+}
+
+var macRelease = regexp.MustCompile(`/download/macos/arm64/([0-9]+_([0-9]+[.][0-9]+(?:[.][0-9]+)?))/ffmpeg[.]zip"`)
+
+func Latest(ctx context.Context, platform string) (Source, error) {
+	if platform == "windows" {
+		v, e := Metadata(ctx, URL+".ver")
+		return Source{v, []string{URL}}, e
+	}
+	if platform != "darwin" {
+		return Source{}, errors.New("未対応の OS です")
+	}
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	var page strings.Builder
+	if e := fetch(ctx, MacURL, &page, 2<<20); e != nil {
+		return Source{}, e
+	}
+	m := macRelease.FindStringSubmatch(page.String())
+	if m == nil {
+		return Source{}, errors.New("Mac 用の安定版を確認できません")
+	}
+	base := MacURL + "download/macos/arm64/" + m[1] + "/"
+	return Source{m[2], []string{base + "ffmpeg.zip", base + "ffprobe.zip"}}, nil
+}
+
+func fetch(ctx context.Context, url string, target io.Writer, limit int64) error {
+	req, e := http.NewRequestWithContext(ctx, "GET", url, nil)
 	if e != nil {
 		return e
 	}
@@ -45,11 +85,11 @@ func fetch(ctx context.Context, suffix string, target io.Writer, limit int64) er
 	}
 	return e
 }
-func Metadata(ctx context.Context, suffix string) (string, error) {
+func Metadata(ctx context.Context, url string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	var s strings.Builder
-	if e := fetch(ctx, suffix, &s, 1024); e != nil {
+	if e := fetch(ctx, url, &s, 1024); e != nil {
 		return "", e
 	}
 	parts := strings.Fields(s.String())
@@ -75,7 +115,7 @@ func Verify(file, sum string) bool {
 	_, e = io.Copy(h, f)
 	return e == nil && hex.EncodeToString(h.Sum(nil)) == sum
 }
-func Download(ctx context.Context, file, sum string) error {
+func Download(ctx context.Context, url, file, sum string) error {
 	if !Valid(sum) {
 		return errors.New("SHA256 が不正です")
 	}
@@ -87,7 +127,7 @@ func Download(ctx context.Context, file, sum string) error {
 		return e
 	}
 	defer os.Remove(f.Name())
-	e = fetch(ctx, "", f, 512<<20)
+	e = fetch(ctx, url, f, 512<<20)
 	closeErr := f.Close()
 	if e != nil {
 		return e
@@ -100,16 +140,16 @@ func Download(ctx context.Context, file, sum string) error {
 	}
 	return os.Rename(f.Name(), file)
 }
-func Extract(file, dir string) error {
+func Extract(file, dir string, names ...string) error {
 	z, e := zip.OpenReader(file)
 	if e != nil {
 		return e
 	}
 	defer z.Close()
-	for _, name := range Names {
+	for _, name := range names {
 		var match *zip.File
 		for _, item := range z.File {
-			if strings.HasSuffix(item.Name, "/bin/"+name) {
+			if item.Name == name || strings.HasSuffix(item.Name, "/bin/"+name) {
 				match = item
 				break
 			}
@@ -121,7 +161,7 @@ func Extract(file, dir string) error {
 		if e != nil {
 			return e
 		}
-		dst, e := os.Create(filepath.Join(dir, name))
+		dst, e := os.OpenFile(filepath.Join(dir, name), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0700)
 		if e != nil {
 			r.Close()
 			return e

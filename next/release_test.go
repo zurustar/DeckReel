@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -19,6 +20,18 @@ type fakeRelease map[string]string
 
 func (f fakeRelease) RoundTrip(req *http.Request) (*http.Response, error) {
 	suffix := strings.TrimPrefix(req.URL.String(), fftools.URL)
+	if strings.HasPrefix(suffix, fftools.MacURL) {
+		switch {
+		case suffix == fftools.MacURL:
+			if v, ok := f[".ver"]; ok {
+				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader("/download/macos/arm64/123_" + v + "/ffmpeg.zip\""))}, nil
+			}
+		case strings.HasSuffix(suffix, ".sha256"):
+			suffix = ".sha256"
+		default:
+			suffix = ""
+		}
+	}
 	b, ok := f[suffix]
 	if !ok {
 		return nil, errors.New("offline")
@@ -37,7 +50,7 @@ func TestReleaseFailures(t *testing.T) {
 		want      string
 	}{
 		{"offline", fakeRelease{}, "offline"},
-		{"bad version", fakeRelease{".ver": "garbage"}, "バージョン"},
+		{"bad version", fakeRelease{".ver": "garbage"}, "確認"},
 		{"changed", fakeRelease{".ver": "99.2"}, "変更"},
 		{"missing checksum", fakeRelease{".ver": latest}, "offline"},
 		{"bad checksum", fakeRelease{".ver": latest, ".sha256": "---"}, "SHA256"},
@@ -49,14 +62,17 @@ func TestReleaseFailures(t *testing.T) {
 			if _, e := a.UpdateTools(latest); e == nil || !strings.Contains(e.Error(), tc.want) {
 				t.Fatal(e)
 			}
-			if s, e := a.ToolInfo(false); e != nil || s.Current != bundled {
+			if s, e := a.ToolInfo(false); e != nil || s.Current != "" {
 				t.Fatal(s, e)
 			}
 		})
 	}
-	http.DefaultTransport = fakeRelease{".ver": bundled}
-	if s, e := a.UpdateTools(bundled); e != nil || s.Available || s.Current != bundled {
+	http.DefaultTransport = fakeRelease{".ver": latest}
+	if s, e := a.ToolInfo(true); e != nil || !s.Available || s.Current != "" || s.Latest != latest {
 		t.Fatal(s, e)
+	}
+	if _, e := prepareTools(t.TempDir()); e == nil {
+		t.Fatal("missing tools accepted")
 	}
 }
 func TestSwitchVersion(t *testing.T) {
@@ -78,12 +94,15 @@ func TestSwitchVersion(t *testing.T) {
 	if e := z.Close(); e != nil {
 		t.Fatal(e)
 	}
-	r := release{"99.1", fmt.Sprintf("%x", sha256.Sum256(data.Bytes()))}
-	if e := os.WriteFile(r.path(root), data.Bytes(), 0600); e != nil {
+	r := release{Version: "99.1", Sum: fmt.Sprintf("%x", sha256.Sum256(data.Bytes()))}
+	if runtime.GOOS == "darwin" {
+		r.ProbeSum = r.Sum
+	}
+	if e := os.WriteFile(archive(root, r.Sum), data.Bytes(), 0600); e != nil {
 		t.Fatal(e)
 	}
 	reject := errors.New("version mismatch")
-	if e := install(root, r, func(string) error { return reject }); !errors.Is(e, reject) || active(root).Version != bundled {
+	if e := install(root, r, func(string) error { return reject }); !errors.Is(e, reject) || active(root).Version != "" {
 		t.Fatal(e)
 	}
 	check := func(dir string) error {
@@ -97,16 +116,33 @@ func TestSwitchVersion(t *testing.T) {
 	if e := install(root, r, check); e != nil || active(root) != r {
 		t.Fatal(e)
 	}
-	if e := install(root, r, check); e == nil {
-		t.Fatal("reinstalled same version")
+	if e := install(root, r, check); e != nil {
+		t.Fatal("verified restore should succeed", e)
 	}
-	if e := os.WriteFile(r.path(root), []byte("corrupt"), 0600); e != nil {
+	next := r
+	next.Version = "99.2"
+	if e := install(root, next, func(string) error { return reject }); !errors.Is(e, reject) || active(root) != r {
+		t.Fatal("failed update replaced working version", e)
+	}
+	if e := install(root, next, check); e != nil || active(root) != next {
+		t.Fatal("update failed", e)
+	}
+	if e := os.WriteFile(archive(root, r.Sum), []byte("corrupt"), 0600); e != nil {
 		t.Fatal(e)
 	}
-	if active(root).Version != bundled {
+	if active(root).Version != "" {
 		t.Fatal("corrupt version activated")
 	}
 	if e := install(root, r, check); e == nil {
 		t.Fatal("corruption ignored")
+	}
+	if e := os.WriteFile(archive(root, next.Sum), data.Bytes(), 0600); e != nil {
+		t.Fatal(e)
+	}
+	if e := install(root, next, check); e != nil || active(root) != next {
+		t.Fatal("restore failed", e)
+	}
+	if e := install(root, r, check); e == nil || active(root) != next {
+		t.Fatal("downgrade accepted")
 	}
 }

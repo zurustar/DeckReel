@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"debug/macho"
 	"deckreel/internal/fftools"
 	"encoding/json"
 	"errors"
@@ -10,11 +11,12 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 )
 
-type release struct{ Version, Sum string }
+type release struct{ Version, Sum, ProbeSum string }
 type ToolStatus struct {
 	Current, Latest string
 	Available       bool
@@ -23,42 +25,67 @@ type ToolStatus struct {
 var number = regexp.MustCompile(`^[0-9]+\.[0-9]+(\.[0-9]+)?$`)
 
 func newer(candidate, current string) bool {
-	return number.MatchString(candidate) && version.Compare("go"+candidate, "go"+current) > 0
+	return number.MatchString(candidate) && (current == "" || version.Compare("go"+candidate, "go"+current) > 0)
 }
 func updateRoot() (string, error) {
 	base, e := os.UserCacheDir()
 	return filepath.Join(base, "DeckReel", "ffmpeg"), e
 }
-func (r release) path(root string) string { return filepath.Join(root, r.Sum+".zip") }
+func archive(root, sum string) string { return filepath.Join(root, sum+".zip") }
+
+// Windows stores both tools in one ZIP. Keep its existing active.json valid.
+func (r release) verify(root string) bool {
+	if !number.MatchString(r.Version) || !fftools.Verify(archive(root, r.Sum), r.Sum) {
+		return false
+	}
+	if runtime.GOOS == "windows" {
+		return r.ProbeSum == ""
+	}
+	return fftools.Verify(archive(root, r.ProbeSum), r.ProbeSum)
+}
+func (r release) extract(root, dir string) error {
+	if r.ProbeSum == "" {
+		return fftools.Extract(archive(root, r.Sum), dir, fftools.Names...)
+	}
+	if err := fftools.Extract(archive(root, r.Sum), dir, fftools.Names[0]); err != nil {
+		return err
+	}
+	return fftools.Extract(archive(root, r.ProbeSum), dir, fftools.Names[1])
+}
 func active(root string) release {
 	data, e := os.ReadFile(filepath.Join(root, "active.json"))
 	var r release
-	if e == nil && json.Unmarshal(data, &r) == nil && newer(r.Version, bundled) && fftools.Verify(r.path(root), r.Sum) {
+	if e == nil && json.Unmarshal(data, &r) == nil && r.verify(root) {
 		return r
 	}
-	return release{Version: bundled}
+	return release{}
 }
 func (a *App) ToolInfo(check bool) (ToolStatus, error) {
+	status, _, e := a.toolInfo(check)
+	return status, e
+}
+func (a *App) toolInfo(check bool) (ToolStatus, fftools.Source, error) {
+	var source fftools.Source
 	root, e := updateRoot()
 	if e != nil {
-		return ToolStatus{}, e
+		return ToolStatus{}, source, e
 	}
 	status := ToolStatus{Current: active(root).Version}
 	if check {
-		v, e := fftools.Metadata(a.ctx, ".ver")
+		source, e = fftools.Latest(a.ctx, runtime.GOOS)
 		if e != nil {
-			return status, e
+			return status, source, e
 		}
-		if !number.MatchString(v) {
-			return status, errors.New("配布バージョンを確認できません")
+		if !number.MatchString(source.Version) {
+			return status, source, errors.New("配布バージョンを確認できません")
 		}
-		status.Latest = v
-		status.Available = newer(v, status.Current)
+		status.Latest = source.Version
+		status.Available = newer(status.Latest, status.Current)
 	}
-	return status, nil
+	return status, source, nil
 }
 func (a *App) UpdateTools(expected string) (ToolStatus, error) {
-	status, e := a.ToolInfo(true)
+	status, source, e := a.toolInfo(true)
 	if e != nil || !status.Available {
 		return status, e
 	}
@@ -72,16 +99,20 @@ func (a *App) UpdateTools(expected string) (ToolStatus, error) {
 	if e = os.MkdirAll(root, 0700); e != nil {
 		return status, e
 	}
-	sum, e := fftools.Metadata(a.ctx, ".sha256")
-	if e != nil {
-		return status, e
-	}
-	r := release{expected, sum}
-	if !fftools.Valid(sum) {
-		return status, errors.New("不正な SHA256 です")
-	}
-	if e = fftools.Download(a.ctx, r.path(root), sum); e != nil {
-		return status, e
+	r := release{Version: expected}
+	sums := []*string{&r.Sum, &r.ProbeSum}
+	for i, url := range source.Archives {
+		sum, err := fftools.Metadata(a.ctx, url+".sha256")
+		if err != nil {
+			return status, err
+		}
+		if !fftools.Valid(sum) {
+			return status, errors.New("不正な SHA256 です")
+		}
+		if err = fftools.Download(a.ctx, url, archive(root, sum), sum); err != nil {
+			return status, err
+		}
+		*sums[i] = sum
 	}
 	if e = activate(a.ctx, root, r); e != nil {
 		return status, e
@@ -94,7 +125,7 @@ func activate(ctx context.Context, root string, r release) error {
 	return install(root, r, func(dir string) error { return checkTools(ctx, dir, r.Version) })
 }
 func install(root string, r release, check func(string) error) error {
-	if !fftools.Verify(r.path(root), r.Sum) {
+	if !r.verify(root) {
 		return errors.New("更新ファイルを検証できません")
 	}
 	dir, e := os.MkdirTemp(root, "verify-")
@@ -102,13 +133,18 @@ func install(root string, r release, check func(string) error) error {
 		return e
 	}
 	defer os.RemoveAll(dir)
-	if e = fftools.Extract(r.path(root), dir); e != nil {
+	if e = r.extract(root, dir); e != nil {
 		return e
 	}
 	if e = check(dir); e != nil {
 		return e
 	}
-	if !newer(r.Version, active(root).Version) {
+	// Restoring a missing ZIP can make the existing active.json valid again.
+	current := active(root)
+	if current == r {
+		return nil
+	}
+	if !newer(r.Version, current.Version) {
 		return errors.New("更新済みです")
 	}
 	data, e := json.Marshal(r)
@@ -125,10 +161,25 @@ func checkTools(ctx context.Context, dir, expected string) error {
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
 	for _, name := range fftools.Names {
-		data, e := command(ctx, dir, filepath.Join(dir, name), "-version").Output()
+		path := filepath.Join(dir, name)
+		if runtime.GOOS == "darwin" {
+			f, err := macho.Open(path)
+			if err != nil {
+				return err
+			}
+			f.Close()
+			if f.Cpu != macho.CpuArm64 {
+				return errors.New("Apple Silicon 用の実行ファイルが必要です")
+			}
+		}
+		data, e := command(ctx, dir, path, "-version").Output()
 		if e != nil || !strings.HasPrefix(string(data), strings.TrimSuffix(name, ".exe")+" version "+expected+"-") {
 			return fmt.Errorf("%s のバージョン検証に失敗しました", name)
 		}
+	}
+	out, err := command(ctx, dir, filepath.Join(dir, fftools.Names[0]), "-hide_banner", "-encoders").Output()
+	if err != nil || !strings.Contains(string(out), " libx264 ") {
+		return errors.New("H.264 エンコーダーを確認できません")
 	}
 	return nil
 }

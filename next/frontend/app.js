@@ -43,6 +43,7 @@ $("dict").onclick = async () => {
 $("clear").onclick = () => { dictionary = ""; $("dict").textContent = "JSON を選択"; };
 $("create").onclick = async () => {
   if (busy) return api.Cancel();
+  if (!current) return $("updates").showModal();
   if (!input || !$("voice").value) return report("PPTX と話者を選択してください");
   busy = $("settings").disabled = true;
   $("create").textContent = "中止";
@@ -83,22 +84,29 @@ async function copyText(button,source) {
 $("copy").onclick = () => copyText("copy","example");
 $("copyCredit").onclick = () => copyText("copyCredit","candidate");
 $("tools").onclick = () => $("updates").showModal();
-let latest = "";
+let current = "", latest = "";
 async function refresh(action) {
   $("check").disabled = true;
   $("install").hidden = true;
   $("result").textContent = {local:"読み込み中…",check:"配布版を確認中…",install:"ダウンロードと検証中…"}[action];
   try {
     const info = action === "install" ? await api.UpdateTools(latest) : await api.ToolInfo(action === "check");
+    current = info.Current;
     latest = info.Latest;
-    $("tools").textContent = "FFmpeg " + info.Current + (info.Available ? " ・更新あり" : "  ›");
-    $("current").textContent = "使用中のバージョン　" + info.Current;
-    $("result").textContent = !latest ? "更新は未確認です。" : info.Available ?
-      "バージョン " + latest + " に更新できます。" :
-      action === "install" ? "更新が完了しました。" : "新しい更新はありません。配布版 " + latest;
+    $("tools").textContent = !current ? "FFmpeg 未導入  ›" :
+      "FFmpeg " + current + (info.Available ? " ・更新あり" : "  ›");
+    $("current").textContent = current ? "使用中のバージョン　" + current : "動画の作成には両ツールが必要です。";
+    $("check").textContent = current ? "更新を確認" : "配布版を確認";
+    $("install").textContent = current ? "更新する" : "インストール";
+    $("result").textContent = !latest ?
+      (current ? "更新は未確認です。" : "配布版を確認してインストールしてください。") :
+      info.Available ? "バージョン " + latest + (current ? " に更新できます。" : " をインストールできます。") :
+      action === "install" ? "インストールが完了しました。" : "新しい更新はありません。配布版 " + latest;
     $("install").hidden = !info.Available;
+    if (!current && action === "local" && !$("updates").open) $("updates").showModal();
   } catch (error) {
-    $("result").textContent = "確認または更新に失敗しました。使用中の版は変更されません。\n" + error;
+    $("result").textContent = "確認またはインストールに失敗しました。\n" + error;
+    if (!current) $("tools").textContent = "FFmpeg を確認  ›";
   } finally { $("check").disabled = false; }
 }
 $("check").onclick = () => refresh("check");

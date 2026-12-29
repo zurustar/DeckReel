@@ -14,6 +14,14 @@ func TestMovie(t *testing.T) {
 		t.Skip()
 	}
 	isolateCache(t, t.TempDir())
+	a := App{ctx: t.Context()}
+	info, err := a.ToolInfo(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.UpdateTools(info.Latest); err != nil {
+		t.Fatal(err)
+	}
 	j := Job{Input: filepath.Join(root, "720.pptx"), Output: filepath.Join(t.TempDir(), "test.mp4"), Speed: 1, Style: 3}
 	for i, width := range []int{0, 1280, 960, 768, 768} {
 		j.Width = width
