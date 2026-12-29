@@ -2,6 +2,8 @@
 
 ## タスク一覧
 
+ユーザーの指示で v0.3.0 の公開は保留。GitHub Actions の実行 52628543324 は Windows 成功後、Mac 待機中にキャンセルした。Windows で README を利用者向けに整理し、テスト手順を[開発と検証](development.md)に移した。文書のみの変更で、GUI・実機テストは再実行していない。
+
 v0.3.0 の公開準備として、Windows での実機検証と作業コピーの修正を含む版を選定した。配布対象はソースコードのみ。両 OS の CI 結果は GitHub Actions、公開状態は GitHub Releases で確認する。作業コピー共通化後の Mac 実機での再検証は残る。
 
 [作業ルール](../AGENTS.md)に従い、[移植計画](migration-plan.md)の第3段階を進める。旧 `next/` の Go・Wails 版を正式な開発対象としてルートへ移した。Swift 版は Git 履歴（`2d2aa6d`）にのみ保管する。
@@ -88,7 +90,7 @@ DECKREEL_PNG_FIXTURE="$PWD/work/probe" go test -count=1 -v -run '^TestDirectPNG$
 
 ## 画質の比較
 
-Mac を PDF 経由とする決定に伴う確認。手順は [README](../README.md#画質の比較) を参照する。資料は `TestQualityFixture` で生成し、`work/quality/quality.pptx` に置いた（Git 管理外、約13 MB）。Windows でも同じファイルを使う。
+Mac を PDF 経由とする決定に伴う確認。手順は [開発と検証](development.md#画質の比較) を参照する。資料は `TestQualityFixture` で生成し、`work/quality/quality.pptx` に置いた（Git 管理外、約13 MB）。Windows でも同じファイルを使う。
 
 ### Mac の結果（2026-12-29、PowerPoint 16.118.1、実機）
 
