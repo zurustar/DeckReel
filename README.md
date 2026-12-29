@@ -1,8 +1,10 @@
-# DeckReel
+# DeckReel v0.3.0
 
 PowerPoint のスライドと発表者ノートから、VOICEVOX のナレーション付き MP4 を作成するデスクトップアプリです。Windows x64 と Apple Silicon Mac に対応します。
 
 ## ビルドと起動
+
+v0.3.0 はソースコードで配布します。[リリースページ](https://github.com/zurustar/DeckReel/releases/tag/v0.3.0) の「Source code (zip)」を展開するか、`git clone --branch v0.3.0 https://github.com/zurustar/DeckReel.git` で取得してください。旧 Mac 版から移行する場合も Go でビルドします。CLI はありません。
 
 Go 1.27.5 を使います。Mac では Xcode Command Line Tools も必要です。リポジトリのルートで次を実行してください。
 
