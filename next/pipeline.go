@@ -1,9 +1,7 @@
 package main
 
 import (
-	"bytes"
 	"context"
-	"crypto/sha256"
 	"deckreel/internal/fftools"
 	"deckreel/internal/pptx"
 	"deckreel/internal/voicevox"
@@ -164,15 +162,7 @@ func (p pipeline) convert(ctx context.Context, j Job, log func(string)) error {
 			return creditWarning(c)
 		}
 	}
-	root, e := os.UserCacheDir()
-	if e != nil {
-		return e
-	}
-	cache := filepath.Join(root, "DeckReel", fmt.Sprintf("%x", sha256.Sum256([]byte(j.Input)))[:16])
-	if e = os.MkdirAll(cache, 0700); e != nil {
-		return e
-	}
-	dir, e := os.MkdirTemp(cache, "run-")
+	dir, e := os.MkdirTemp("", "deckreel-run-")
 	if e != nil {
 		return e
 	}
@@ -210,26 +200,20 @@ func (p pipeline) convert(ctx context.Context, j Job, log func(string)) error {
 		}
 		log(fmt.Sprintf("スライド %d / %d　%s", i+1, len(selected), voice))
 		image := fmt.Sprintf("%d.png", s.Position)
-		data, e := os.ReadFile(filepath.Join(dir, image))
+		file, e := os.Open(filepath.Join(dir, image))
 		if e != nil {
 			return e
 		}
-		cfg, e := png.DecodeConfig(bytes.NewReader(data))
+		cfg, e := png.DecodeConfig(file)
+		file.Close()
 		if e != nil {
 			return e
 		}
 		if cfg.Width > j.Width || cfg.Height > height {
 			return errors.New("画像サイズが不正です")
 		}
-		key := fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("v3-2fps/%s/%s/%x/%d/%g/%s/%s", version, filter, sha256.Sum256(data), j.Style, j.Speed, voice, s.Notes))))
-		name := key + ".mov"
+		name := fmt.Sprintf("slide-%d.mov", i+1)
 		fmt.Fprintf(&manifest, "file '%s'\n", name)
-		path := filepath.Join(dir, name)
-		cached := filepath.Join(cache, name)
-		if _, err := os.Stat(path); err == nil || restoreClip(cached, path) {
-			log("キャッシュを使用")
-			continue
-		}
 		audio := []string{"-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono:d=3"}
 		if s.Notes != "" {
 			wav, e := client.Synthesize(ctx, s.Notes, j.Style, j.Speed)
@@ -244,9 +228,6 @@ func (p pipeline) convert(ctx context.Context, j Job, log func(string)) error {
 		args := append([]string{"-loop", "1", "-framerate", "2", "-i", image}, audio...)
 		if e = run(append(args, "-vf", filter, "-c:v", "libx264", "-preset", "veryfast", "-tune", "stillimage", "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "1", "-shortest", name)...); e != nil {
 			return e
-		}
-		if e = storeClip(path, cached); e != nil {
-			log("キャッシュ保存を省略")
 		}
 	}
 	log("動画を結合中")

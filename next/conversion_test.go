@@ -89,7 +89,7 @@ func newFixture(t *testing.T) *fixture {
 	return f
 }
 func (f *fixture) run(t *testing.T) error { return f.convert(t.Context(), f.job, func(string) {}) }
-func TestResume(t *testing.T) {
+func TestFullRegeneration(t *testing.T) {
 	f := newFixture(t)
 	f.fail = 2
 	if e := f.run(t); e == nil || !strings.Contains(e.Error(), "clip failed") {
@@ -101,49 +101,65 @@ func TestResume(t *testing.T) {
 	if e := f.run(t); e != nil {
 		t.Fatal(e)
 	}
-	if strings.Join(f.spoken, ",") != "A,B,B" || f.clips != 4 || strings.Count(f.manifest, "file ") != 3 {
+	if strings.Join(f.spoken, ",") != "A,B,A,B" || f.clips != 5 || strings.Count(f.manifest, "file ") != 3 {
 		t.Fatal(f.spoken, f.clips, f.manifest)
 	}
 	first := f.manifest
-	if e := f.run(t); e != nil || f.clips != 4 || first != f.manifest {
+	if e := f.run(t); e != nil || f.clips != 8 || strings.Join(f.spoken, ",") != "A,B,A,B,A,B" || first != f.manifest {
 		t.Fatal(e, f.clips)
 	}
 	f.slides[0].Notes = "changed"
 	f.job.Skip = true
-	if e := f.run(t); e != nil || f.clips != 5 || strings.Count(f.manifest, "file ") != 2 {
+	if e := f.run(t); e != nil || f.clips != 10 || strings.Count(f.manifest, "file ") != 2 {
 		t.Fatal(e, f.clips)
 	}
 	f.job.Speed = 1.25
-	if e := f.run(t); e != nil || f.clips != 7 {
+	if e := f.run(t); e != nil || f.clips != 12 {
 		t.Fatal(e, f.clips)
 	}
 	f.job.Width = 768
 	f.probe = "h264,768,432,2/1\naac,0/0"
-	if e := f.run(t); e != nil || f.clips != 9 {
+	if e := f.run(t); e != nil || f.clips != 14 {
 		t.Fatal(e, f.clips)
 	}
 }
-func TestBrokenCache(t *testing.T) {
+func TestTemporaryClips(t *testing.T) {
+	for _, mode := range []string{"success", "failure", "cancel"} {
+		t.Run(mode, func(t *testing.T) {
+			f := newFixture(t)
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			var work string
+			f.prepare = func(dir string) (string, error) { work = dir; return "9.1", nil }
+			if mode == "failure" {
+				f.fail = 2
+			}
+			err := f.convert(ctx, f.job, func(msg string) {
+				if mode == "cancel" && msg == "動画を結合中" {
+					cancel()
+				}
+			})
+			if (err == nil) != (mode == "success") || work == "" {
+				t.Fatal(work, err)
+			}
+			if _, err := os.Stat(work); !os.IsNotExist(err) {
+				t.Fatal("work directory not removed", err)
+			}
+			root, err := os.UserCacheDir()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Stat(filepath.Join(root, "DeckReel")); !os.IsNotExist(err) {
+				t.Fatal("unexpected persistent files", err)
+			}
+		})
+	}
+}
+func TestIdenticalSlides(t *testing.T) {
 	f := newFixture(t)
-	if e := f.run(t); e != nil {
-		t.Fatal(e)
-	}
-	cacheRoot, err := os.UserCacheDir()
-	if err != nil {
-		t.Fatal(err)
-	}
-	files, e := filepath.Glob(filepath.Join(cacheRoot, "DeckReel", "*", "*.mov"))
-	if e != nil || len(files) != 3 {
-		t.Fatal(files, e)
-	}
-	if e = os.WriteFile(files[0], []byte("xxxx"), 0600); e != nil {
-		t.Fatal(e)
-	}
-	if e = f.run(t); e != nil || f.clips != 4 {
-		t.Fatal("corrupt clip reused", e, f.clips)
-	}
-	if e = f.run(t); e != nil || f.clips != 4 {
-		t.Fatal("repair did not persist", e)
+	f.slides[2].Notes = f.slides[0].Notes
+	if err := f.run(t); err != nil || f.clips != 3 || strings.Join(f.spoken, ",") != "A,A" {
+		t.Fatal(err, f.clips, f.spoken)
 	}
 }
 func TestLateConflict(t *testing.T) {

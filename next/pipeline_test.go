@@ -4,7 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"strings"
+
 	"testing"
 )
 
@@ -23,23 +23,14 @@ func TestMovie(t *testing.T) {
 		t.Fatal(err)
 	}
 	j := Job{Input: filepath.Join(root, "720.pptx"), Output: filepath.Join(t.TempDir(), "test.mp4"), Speed: 1, Style: 3}
-	for i, width := range []int{0, 1280, 960, 768, 768} {
+	for _, width := range []int{0, 1280, 960, 768, 768} {
 		j.Width = width
 		t.Log("width", width)
-		hits := 0
-		err := convert(context.Background(), j, func(s string) {
-			t.Log(s)
-			if strings.Contains(s, "キャッシュを使用") {
-				hits++
-			}
-		})
+		err := convert(context.Background(), j, func(s string) { t.Log(s) })
 		if err != nil {
 			t.Fatal(err)
 		}
 		j.Overwrite = true
-		if i == 4 && hits != 2 || i < 4 && hits != 0 {
-			t.Fatal(hits)
-		}
 	}
 	j.Overwrite = false
 	if convert(context.Background(), j, func(string) {}) == nil {
