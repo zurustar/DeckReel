@@ -6,7 +6,7 @@ Go 版はリポジトリ直下で Windows x64 と Apple Silicon Mac に対応す
 
 ## 開発方針
 
-ユーザーの指定により README は利用者向けとし、開発・検証手順は[開発と検証](development.md)に分ける。
+ユーザーの指定により README は利用者向けとし、開発・検証手順は[開発と検証](development.md)に分ける。Go の準備については、ユーザーの指定により `go.mod` の最低バージョンを「以上」で案内する。
 
 - ユーザー指定により、Windows x64 と Apple Silicon Mac に対応した Go 版を v0.3.0 として GitHub Releases でソース配布する。
 
