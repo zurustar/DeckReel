@@ -1,8 +1,18 @@
 # DeckReel 次世代版の引き継ぎ
 
-## 現在地
+## タスク一覧
 
-[移植計画](migration-plan.md)の第3段階を進めている。現行 Swift 版はそのまま残し、[次世代版](../next/README.md)の作業は `next/` 内で進める。Windows x64 では Go 1.27.5、Wails v2、静的 HTML・CSS・JavaScript で GUI を実装し、4解像度での MP4 生成と再実行を確認済み。Mac は PowerPoint からの画像出力と、出力画像からの動画生成を分けて検証済み。
+[移植計画](migration-plan.md)の第3段階。対象は [次世代版](../next/README.md) の `e417e31` 時点。現行 Swift 版は比較用に維持する。
+
+**次に行う作業**は、Mac の `next/work/DeckReel.app` を未導入の状態で起動し、GUI から FFmpeg・FFprobe を導入して、PowerPoint と VOICEVOX を使った動画作成まで通すこと。
+
+| 作業 | 確認済み | 残作業 |
+| --- | --- | --- |
+| 1. Windows の画像出力 | 16:9・4:3 で非表示スライドを除き PNG を生成 | 既存資料との共存、中止・異常終了 |
+| 2. Windows の動画生成 | 同梱廃止前に4解像度で MP4 生成と再実行 | 非同梱版での実機再検証、長尺資料の同期 |
+| 3. Mac の画像出力・動画生成 | PDF 経由の画像出力と、取得した画像からの音声付き MP4 生成を個別に検証 | GUI からの一連の操作、4解像度での同期と差分再生成 |
+| 両 OS 共通のツール導入 | 同梱廃止、初回導入・更新・復旧を実装。Mac は実配布版で導入と再導入を検証。両 OS 向けにビルド済み | 両 OS の GUI で導入・更新・復旧、Windows の旧版からの移行 |
+| 4. 統合判断 | 未着手 | 同じ資料で次世代版の両 OS と現行 Swift 版の画質・スライド順・同期・再開動作を比較 |
 
 ## Apple Silicon での検証状況
 
@@ -24,7 +34,7 @@ DECKREEL_MAC_FIXTURE="$PWD/work/probe" go test -count=1 -v -run '^TestMacPowerPo
 
 Apple Silicon 実機で 9.1 の初回導入、ローカルからの展開、H.264/AAC の短い MP4 生成と検査、ZIP 欠落後の再導入を確認。更新成功・失敗と旧版の維持は模擬テストで確認。Mac のアプリはアドホック署名、Windows x64 は Mac からのクロスビルドまで確認した。上記の PowerPoint・VOICEVOX 検証はこの変更前の結果。
 
-## 次の作業
+## GUI での実機確認項目
 
 1. 両 OS の GUI で未導入、初回導入、オフライン再起動、更新成功・失敗、破損時の再導入を同じ手順で確認する。Windows は旧版からの移行も確認する。Mac の配布情報は配布ページのリンクから取得するため、ページ構成変更時には取得処理の確認が必要。
 2. GUI で話者選択、クレジット確認、4解像度での 2fps 動画生成、音声同期、差分再生成を確認する。既存資料との共存、中止時のコピーの後処理、Mac の Automation 許可も確認する。両 OS の比較が終わるまで現行 Swift 版は維持する。
@@ -52,8 +62,8 @@ Windows で VOICEVOX 0.27.0 を起動し、[Go クライアント](../next/inter
 
 ## Mac 版の前提と参考情報
 
-次世代 Mac 版は Apple Silicon（`darwin/arm64`）専用。Apple Silicon 実機でアプリ本体と導入後の FFmpeg・FFprobe が arm64 で動作することを確認する。
+次世代 Mac 版は Apple Silicon（`darwin/arm64`）専用。アプリ本体と検証に使った FFmpeg・FFprobe は arm64 版。
 
-現行の [PowerPoint.swift](../Sources/DeckReelCore/PowerPoint.swift) と [Media.swift](../Sources/DeckReelCore/Media.swift) を参照し、同じテスト資料で AppleScript による PNG 出力を検証する。
+現行の [PowerPoint.swift](../Sources/DeckReelCore/PowerPoint.swift) と [Media.swift](../Sources/DeckReelCore/Media.swift) を PDF 経由の実装の参考にした。PNG 直接出力の再調査は GUI 検証の前提にしない。
 
 [Microsoft の説明](https://support.microsoft.com/en-us/powerpoint/export-your-powerpoint-for-mac-presentation-as-a-different-file-format)で確認できたのは手動での PNG 出力とサイズ指定まで。[過去の失敗報告](https://www.macscripter.net/t/applescript-export-powerpoint-slides-to-png-not-working/74809)もあるため、現行バージョンで自動化できるかは未確定。直接出力に問題があっても、Mac 側だけ PDF 経由を維持できる。

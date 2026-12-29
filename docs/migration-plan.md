@@ -1,8 +1,8 @@
 # DeckReel 次世代版の移植計画
 
-次世代版は `next/` に独立して作り、Windows で先に動作を確認する。後日、同じコードに macOS 対応を追加する。Mac 実機が使えるまで Windows 側の開発を進められる構成にする。
+次世代版は `next/` で Windows x64 と Apple Silicon Mac に対応する。現在は第3段階で、Mac の画像出力方式を決定し、両 OS 共通の FFmpeg・FFprobe 導入処理を実装した。
 
-現在の進捗と次の作業は [引き継ぎメモ](handover.md) に記録する。
+進捗が変わったら、[引き継ぎメモのタスク一覧](handover.md#タスク一覧)に確認した環境・範囲と残作業を記録する。ビルド、単体テスト、実機での GUI 操作は区別する。
 
 ## 開発方針
 
@@ -47,21 +47,21 @@ Apple Silicon（`darwin/arm64`）専用とする。アプリ本体、FFmpeg、FF
 
 ### コードの配置
 
-| 配置案 | 役割 |
+| `next/` 内の配置 | 役割 |
 | --- | --- |
-| `next/frontend/` | ファイル選択、話者・速度設定、進捗表示、キャンセル |
-| `next/internal/pipeline/` | 処理順序、エラー処理、再開 |
-| `next/internal/pptx/` | スライド順、非表示情報、発表者ノートの抽出 |
-| `next/internal/voicevox/` | 話者一覧、辞書適用、音声合成 |
-| `next/internal/media/`、`cache/` | 音声と画像の合成、動画検査、差分生成 |
-| `next/internal/powerpoint/` | 共通の画像出力インターフェースと OS 別の実装 |
+| `frontend/`、`main.go` | GUI、ファイル選択、進捗表示、キャンセル |
+| `pipeline.go`、`cache.go` | 動画生成、動画検査、キャッシュと差分生成 |
+| `internal/pptx/` | スライド順、非表示情報、発表者ノートの抽出 |
+| `internal/voicevox/` | 話者一覧、音声合成 |
+| `update.go`、`internal/fftools/` | FFmpeg・FFprobe の導入、検証、更新 |
+| `renderer_windows.go`、`renderer_darwin.go` | PowerPoint 連携、外部コマンド実行、上書き防止 |
 
 ### PowerPoint 連携の境界
 
-共通処理は `SlideRenderer` に PPTX、出力先、目標サイズを渡し、元のスライド番号と画像パスを対応付けた一覧を受け取る。非表示スライドを除いた順序とノートの対応を検査し、対応を確認できない場合は動画生成を止める。PDF は必要な場合だけ OS 別の実装内で使う。
+共通処理は `render` に作業ディレクトリ、PPTX、目標サイズを渡す。出力画像のファイル名には元のスライド番号を使う。共通処理で画像数と対象画像を確認し、非表示スライドを除いてノートと対応付ける。
 
-- **Windows** では `renderer_windows.go` から COM を使い、PowerPoint で PNG を直接出力する方法を先に検証する。
-- **macOS** では後日 `renderer_darwin.go` を追加する。AppleScript で十分な解像度の PNG を無人出力できれば採用する。難しければ現行の PDF 出力と Core Graphics による画像化を活用する。
+- **Windows** は COM で表示対象のスライドを直接 PNG に出力する。
+- **macOS** は AppleScript で作業コピーを PDF に保存し、Core Graphics で PNG に変換する。PDF のページ数が全スライド数と表示対象数のどちらにも一致しない場合は処理を止める。
 
 ## 作業順と完了条件
 
