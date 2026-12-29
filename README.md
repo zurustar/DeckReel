@@ -85,6 +85,35 @@ go test -count=1 -v -run '^TestMovie$' ./internal/app
 - `DECKREEL_INSTALLED=1` は DeckReel 専用の導入済みツールを使う。省略時は配布元から一時フォルダーに取得する。
 - `DECKREEL_LONG=1` は最終回の結合リストを120回繰り返す。全フレームを元画像と比較し、各区間の音声を結合前の波形と照合する。
 
+### 画質の比較
+
+Mac の PDF 経由と Windows の直接出力を同じ資料で比べる。資料は16:9の4枚で、3枚目は非表示。
+
+- 1枚目：3840×2160 の画像（同心円の縞模様、細い縞）
+- 2枚目：グラデーション、影、光彩、ぼかし、半透明、透過 PNG
+- 4枚目：日本語と各 OS 固有のフォント、存在しないフォント、8〜40pt の文字、細線
+
+1. どちらかの OS で、16:9 の白紙の PPTX を元に `quality.pptx` を作る。もう一方の OS には同じファイルを複写する。
+
+   ```sh
+   DECKREEL_QUALITY_BASE="$PWD/work/probe/960.pptx" DECKREEL_QUALITY_OUT="$PWD/work/quality" \
+   go test -count=1 -v -run '^TestQualityFixture$' ./tests
+   ```
+
+2. 各 OS で製品と同じ `render` を使い、1920×1080 の `1.png`・`2.png`・`4.png` を空のフォルダーに保存する。PowerPoint が起動する。Windows では `-tags "production,desktop"` を付ける。
+
+   ```sh
+   DECKREEL_QUALITY_DECK="$PWD/work/quality/quality.pptx" DECKREEL_QUALITY_OUTPUT="$PWD/work/quality/mac-pdf" \
+   go test -count=1 -v -run '^TestRenderQuality$' ./internal/app
+   ```
+
+3. 画像フォルダーを1か所に集めて比べる。最初のフォルダーを基準とする。各画像の PSNR と、差が最も大きい 32 ピクセル四方の位置を表示する。比較先のフォルダーには、差分図（`diff-*.png`）と3か所を2倍に拡大した切り抜き（`crops-*.png`）を書き出す。
+
+   ```sh
+   DECKREEL_COMPARE="$PWD/work/quality/mac-direct,$PWD/work/quality/mac-pdf,$PWD/work/quality/win-direct" \
+   DECKREEL_COMPARE_OUT="$PWD/work/quality/cmp" go test -count=1 -v -run '^TestCompareRenders$' ./tests
+   ```
+
 以下は Windows 用。PowerPoint が閉じている状態で実行する。テストでは一時フォルダーに4種類の解像度で動画を生成し、出力形式と再実行を検証する。動画の実機テストも配布元からツールを取得する。
 
 ```powershell
