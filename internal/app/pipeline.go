@@ -230,13 +230,11 @@ func (p pipeline) convert(ctx context.Context, j Job, log func(string)) error {
 			if frames, e = voiceFrames(wav); e != nil {
 				return e
 			}
-			af := "aresample=48000"
-			if i == 0 {
-				// Pause before the first line, like the pause after each slide.
-				af += fmt.Sprintf(",adelay=%d:all=1", leadFrames*500)
-				frames += leadFrames
-			}
-			audio = []string{"-i", "voice.wav", "-af", af + ",apad=pad_dur=0.5,asetnsamples=n=24000:p=1"}
+			// Start speaking one frame after the slide appears: players show a
+			// 2fps frame slightly late, so speech at the cut seemed early.
+			frames += leadFrames
+			af := fmt.Sprintf("aresample=48000,adelay=%d:all=1,apad=pad_dur=0.5,asetnsamples=n=24000:p=1", leadFrames*500)
+			audio = []string{"-i", "voice.wav", "-af", af}
 		}
 		// -shortest overshoots by many seconds with a looped image and long
 		// audio, so the clip length is set from the frame count.
@@ -279,7 +277,7 @@ func (p pipeline) convert(ctx context.Context, j Job, log func(string)) error {
 	return publishNew(temp, j.Output)
 }
 
-// leadFrames is the silent start of the first narrated slide (2fps).
+// leadFrames is the silent start of every narrated slide (2fps).
 const leadFrames = 1
 
 // voiceFrames returns the 2fps frame count of a narration: the speech, 0.5

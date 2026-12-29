@@ -353,8 +353,8 @@ func testWAV(rate, samples int) []byte {
 	return b
 }
 
-// Each clip ends 0.5 seconds after its speech, rounded up to a 2fps frame,
-// and only the first narrated slide starts with a pause. Long narration
+// Each narrated clip starts with a 0.5 second pause and ends 0.5 seconds
+// after its speech, rounded up to a 2fps frame. Long narration
 // (38.8 seconds) used to get about 18 seconds of silence from -shortest.
 func TestClipLength(t *testing.T) {
 	f := newFixture(t)
@@ -362,10 +362,10 @@ func TestClipLength(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Slides 1 and 3 speak 1.2 s; slide 4 has no note and lasts 3 s.
-	if got := strings.Join(f.lengths, " "); got != "2.5 2.0 3.0" {
+	if got := strings.Join(f.lengths, " "); got != "2.5 2.5 3.0" {
 		t.Fatal("clip lengths", got)
 	}
-	if !strings.Contains(f.audio[0], "adelay=500:all=1") || strings.Contains(f.audio[1], "adelay") {
+	if len(f.audio) != 2 || !strings.Contains(f.audio[0], "adelay=500:all=1") || !strings.Contains(f.audio[1], "adelay=500:all=1") {
 		t.Fatal("lead pause", f.audio)
 	}
 }
