@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"deckreel/internal/fftools"
 	"encoding/binary"
@@ -53,11 +54,23 @@ func TestMovie(t *testing.T) {
 		exec := p.exec
 		var work string
 		var clips []string
+		var frames []int
 		p.exec = func(ctx context.Context, dir, program string, args ...string) ([]byte, error) {
 			work = dir
 			dest := args[len(args)-1]
 			if strings.HasSuffix(dest, ".mov") {
 				clips = append(clips, dest)
+				// The next narration replaces voice.wav. Capture its expected
+				// duration here, before validating the decoded clips below.
+				wav, err := os.ReadFile(filepath.Join(dir, "voice.wav"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				n, err := voiceFrames(wav)
+				if err != nil {
+					t.Fatal(err)
+				}
+				frames = append(frames, n+1) // one silent frame before speech
 			}
 			// Stress the actual concat step without synthesizing the same narration 120 times.
 			if repeats > 1 && program == fftools.Names[0] && strings.HasSuffix(dest, ".mp4") {
@@ -76,7 +89,7 @@ func TestMovie(t *testing.T) {
 				if w == 0 {
 					w = 1920
 				}
-				verifyMovie(t, dir, dest, clips, w, repeats)
+				verifyMovie(t, dir, dest, clips, frames, w, repeats)
 			}
 			return data, err
 		}
@@ -103,7 +116,7 @@ func isolateCache(t *testing.T, root string) {
 
 // The 4:3 fixture has two white slides with black text, separated by a hidden slide.
 // Compare decoded frames and AAC against the ordered lossless clip audio.
-func verifyMovie(t *testing.T, dir, movie string, clips []string, width, repeats int) {
+func verifyMovie(t *testing.T, dir, movie string, clips []string, frames []int, width, repeats int) {
 	t.Helper()
 	if len(clips) != 2 {
 		t.Fatal("visible clips", clips)
@@ -140,6 +153,15 @@ func verifyMovie(t *testing.T, dir, movie string, clips []string, width, repeats
 	frame := make([]byte, size)
 	refs := [][]byte{gray("1.png"), gray("3.png")}
 	sources := [][]byte{pcm(clips[0]), pcm(clips[1])}
+	const frameBytes = 24000 * 2 // 0.5 s, 48 kHz mono PCM16
+	for i, source := range sources {
+		if len(source) != frames[i]*frameBytes {
+			t.Fatalf("%s: got %d PCM bytes, expected %d frames", clips[i], len(source), frames[i])
+		}
+		if len(bytes.Trim(source[:frameBytes], "\x00")) != 0 {
+			t.Fatalf("%s: audio in the first 0.5 seconds", clips[i])
+		}
+	}
 	minCorr := 1.0
 	for range repeats {
 		for i, clip := range clips {
@@ -148,7 +170,6 @@ func verifyMovie(t *testing.T, dir, movie string, clips []string, width, repeats
 				t.Fatal("bad slide dimensions", len(ref))
 			}
 			source := sources[i]
-			const frameBytes = 24000 * 2
 			if len(source) == 0 || len(source)%frameBytes != 0 || len(audio) < offset+len(source) {
 				t.Fatal("audio duration", offset, len(source), len(audio))
 			}

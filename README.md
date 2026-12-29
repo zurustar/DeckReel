@@ -84,6 +84,7 @@ go test -count=1 -v -run '^TestMovie$' ./internal/app
 - `DECKREEL_IMAGES` を省略すると PowerPoint から実際に画像を取得する。指定時は保存済み画像を各解像度に合わせるため、PowerPoint 連携の検証は含まれない。
 - `DECKREEL_INSTALLED=1` は DeckReel 専用の導入済みツールを使う。省略時は配布元から一時フォルダーに取得する。
 - `DECKREEL_LONG=1` は最終回の結合リストを120回繰り返す。全フレームを元画像と比較し、各区間の音声を結合前の波形と照合する。
+- 各読み上げ区間について、結合前の PCM の先頭0.5秒が無音であることと、長さが WAV から計算したフレーム数に一致することも検査する。長い原稿での余分な無音を確認するには、検証用 `720.pptx` の1枚目のノートを40秒以上の原稿に差し替える。短いクリップの繰り返しだけではこの不具合を検出できない。
 
 ### 画質の比較
 
@@ -113,6 +114,8 @@ Mac の PDF 経由と Windows の直接出力を同じ資料で比べる。資�
    DECKREEL_COMPARE="$PWD/work/quality/mac-direct,$PWD/work/quality/mac-pdf,$PWD/work/quality/win-direct" \
    DECKREEL_COMPARE_OUT="$PWD/work/quality/cmp" go test -count=1 -v -run '^TestCompareRenders$' ./tests
    ```
+
+Windows では画質比較用の資料を作成後、リポジトリ直下で `.\tests\coexist.ps1` を実行すると、編集中の同一資料との共存を確認できる。検証専用の複製を開いて未保存の変更を加え、画像出力後もその資料と編集内容が残り、保存済みファイルの内容が変わっていないことを検査する。
 
 以下は Windows 用。PowerPoint が閉じている状態で実行する。テストでは一時フォルダーに4種類の解像度で動画を生成し、出力形式と再実行を検証する。動画の実機テストも配布元からツールを取得する。
 
