@@ -1,128 +1,105 @@
 # DeckReel
 
-発表者ノート付きPowerPointから、VOICEVOXのナレーション付きMP4を作るmacOS用アプリです。同じ処理をCLIでも使えます。
+PowerPoint のスライドと発表者ノートから、VOICEVOX のナレーション付き MP4 を作成するデスクトップアプリです。Windows x64 と Apple Silicon Mac に対応します。
 
-> [!NOTE]
-> DeckReelはビルド済みのアプリを配布していません（Apple Developer IDでの署名・公証をしていないため）。
-> 以下の手順で、お使いのMacでソースコードからビルドしてください。数分で終わります。
+## ビルドと起動
 
-## 必要なもの
-
-| 用途 | 必要なもの |
-| --- | --- |
-| 実行 | macOS 14以降、Microsoft PowerPoint、[VOICEVOX](https://voicevox.hiroshiba.jp/)（またはVOICEVOX Engine） |
-| ビルド | Xcode Command Line Tools（Xcode本体は不要） |
-
-Apple Silicon・IntelのどちらのMacでもビルドできます（ビルドしたMacのアーキテクチャ向けになります）。外部ライブラリは使わないので、ビルド時のネット接続も不要です。
-
-## インストール（ソースからビルド）
-
-1. Xcode Command Line Toolsを入れます（入っていれば不要）。
-
-   ```sh
-   xcode-select --install
-   ```
-
-2. ソースコードを取得し、リリース版をビルドします。
-
-   ```sh
-   git clone https://github.com/zurustar/DeckReel.git
-   cd DeckReel
-   git checkout v0.2.0
-   make app
-   ```
-
-   `dist/DeckReel.app` ができます。
-
-3. アプリをアプリケーションフォルダにコピーします。
-
-   ```sh
-   ditto dist/DeckReel.app /Applications/DeckReel.app
-   ```
-
-自分でビルドしたアプリはダウンロード扱いにならないため、Gatekeeperにブロックされずに起動できます。
-ビルドのたびに署名の識別情報が変わるため、更新後の初回はPowerPointの操作許可を再度求められることがあります。
-
-### 更新
+Go 1.27.5 を使います。Mac では Xcode Command Line Tools も必要です。リポジトリのルートで次を実行してください。
 
 ```sh
-cd DeckReel
-git fetch --tags
-git checkout <新しいバージョンのタグ>
-make app
-rm -rf /Applications/DeckReel.app   # 古いファイルが残ると署名が壊れるため、置き換える
-ditto dist/DeckReel.app /Applications/DeckReel.app
+go run ./buildtools
 ```
 
-## アプリで使う
+| 環境 | 起動するファイル | 補足 |
+| --- | --- | --- |
+| Windows x64 | `work/DeckReel.exe` | WebView2 が必要です。 |
+| Apple Silicon Mac | `work/DeckReel.app` | ローカル検証用にアドホック署名します。 |
 
-1. Microsoft PowerPointと、利用する音声を含むVOICEVOXを用意し、VOICEVOXを起動します。
-2. `DeckReel.app` を起動し、PPTXをウインドウにドロップします。
-3. 話者・速度を選んで「動画を作成」を押します。
+Go の依存関係が揃っていれば `GOPROXY=off` の環境で `go run ./buildtools -offline` を使えます。Node.js、Wails CLI は不要です。
 
-初回は「DeckReelがMicrosoft PowerPointを操作しようとしています」と表示されるので許可してください。
-許可はDeckReelだけに与えられ、ターミナルに権限を付ける必要はありません。
+## 動画を作成する
 
-## CLIで使う
+デスクトップ版 PowerPoint と VOICEVOX を用意してください。FFmpeg と FFprobe は同梱していません。初回は「配布版を確認」→「インストール」を選びます。既存の有効な更新版がある場合はそのまま使えます。
 
-CLIはターミナルから起動するため、オートメーションの許可は起動元のターミナル（ターミナル.app、iTerm、VS Codeなど）に対して求められます。
-そのターミナルで動く他のスクリプトもPowerPointを操作できるようになる点に注意してください。
+VOICEVOX を起動して PPTX と話者を選択し、保存先を確認して「動画を作成」を押す。Windows は PowerShell の COM 操作で画像を取得し、Mac は AppleScript で書き出した PDF を Core Graphics で画像化する。読み辞書は旧 Swift 版と同じ JSON 配列を指定できる。動画を作成するたびに対象スライドすべての映像と音声を作り直す。作業中は一時的にディスク容量を使い、完了・中止・エラー時に作業フォルダーを削除する。強制終了時には一時ファイルが残る場合がある。旧版のスライドキャッシュは読み込まず、自動削除もしない。
 
-1. `make cli` でビルドし、`dist/deckreel` を使います（`PATH` の通った場所にコピーしてもかまいません）。
-2. VOICEVOXまたはVOICEVOX Engineを起動し、`deckreel --list-speakers` で話者・スタイルIDを確認します。
-3. 原稿を発表者ノートに記載したPPTXを指定します。以下の `3` は例なので、使いたいIDに置き換えてください。
+解像度は 1920×1080（初期値）、1280×720、960×540、768×432 から選択する。縦横比は 16:9、フレームレートは 2fps 固定。元の比率が異なる場合は黒い余白を付ける。48 kHz の音声では 24,000 サンプルが1フレームに相当する。読み上げ後に0.5秒を加え、次のフレーム境界まで無音で埋める。空ノートの表示は3秒固定または除外。音声は結合時に AAC に変換する。動画の公開前に使用した音声の規約とクレジットを確認する。
 
-```sh
-./deckreel --list-speakers
-./deckreel presentation.pptx --speaker 3 --output output.mp4
-```
+## 音声クレジットの確認
 
-初回はmacOSの「プライバシーとセキュリティ → オートメーション」で、使っているターミナルにPowerPointの操作を許可してください。
-資料はローカルで処理します。Engineの既定接続先は `http://127.0.0.1:50021` です。
+「動画を作成」を押すと、動画に含めるスライドのテキストに選択した話者の表記（例 `VOICEVOX:ずんだもん`）があるか確認する。見つからない場合は表記忘れを防ぐために確認画面を表示する。利用規約への適合は判定しない。表記例をコピーする、設定に戻る、そのまま動画を作成する、のいずれかを選べる。元の資料には書き込まない。
 
-## 機能
+空白や全角コロンの違いは許容する。発表者ノートや非表示・除外対象のスライドは検索しない。画像やマスター内の文字、実際の表示位置や読みやすさは判定できない。公開前に [VOICEVOX の案内](https://voicevox.hiroshiba.jp/qa/) と各話者の規約を確認する。
 
-- PPTXから順序とノート本文を抽出。非表示スライドは除外。
-- PowerPointからPDFを自動出力し、1080p・30fps・H.264/AACのMP4を生成。
-- VOICEVOXの話者・スタイル、速度、読みの置換辞書を指定。
-- ノートが空なら3秒の無音、読み上げ後は0.5秒の余白（設定可能）。
-- スライド単位のキャッシュで差分再生成と失敗後の再開。
-- 既存の出力は `--overwrite` なしでは上書きしません。
+## 読み辞書
 
-```sh
-./deckreel presentation.pptx --speaker 3 --speed 1.1 --dictionary readings.json
-./deckreel presentation.pptx --speaker 3 --empty-notes skip
-./deckreel presentation.pptx --speaker 3 --overwrite
-./deckreel --help
-```
-
-辞書は配列順に適用する単純な文字列置換です。VOICEVOXの共有ユーザー辞書は変更しません。
+「読み辞書」の「書き方」で例をコピーし、UTF-8 の JSON ファイルに保存する。「JSON を選択」で読み込む。
 
 ```json
 [
   {"from": "API", "to": "エーピーアイ"},
-  {"from": "Kubernetes", "to": "クバネティス"}
+  {"from": "生成AI", "to": "せいせいエーアイ"}
 ]
 ```
 
-中間成果物は既定で入力フォルダの `work/<資料名>-<パスのハッシュ>/` に保存します。
-再実行時も同じフォルダを使ってください。保存した原稿や音声はGitに登録しないでください。
-使う音声の利用規約・クレジットを確認してください。使用した音声情報とクレジット候補は作業フォルダの `voice.json` に保存されます。
+上から順に大文字・小文字を区別して文字列を置換する。空の from は使えない。置換結果も次の規則の対象になる。元のノートと VOICEVOX の辞書は変更しない。
 
-## 開発
+## FFmpeg と FFprobe の導入・更新
 
-```sh
-make app        # アプリ dist/DeckReel.app（macOS 14以降）
-make cli        # CLI dist/deckreel
-make run-app    # ビルドして起動
-make test       # テスト（Swift Testing）
-make help       # ターゲット一覧
+起動時にローカルの保存データを検証し、使用中の版を右上に表示する。未導入・破損時はインストール画面が開く。更新する場合は右上のバージョンを押し、「更新を確認」→「更新する」を選ぶ。起動時や動画作成時に配布元への通信は行わない。
+
+Windows は [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) の共通 ZIP、Mac は [Martin Riedl](https://ffmpeg.martin-riedl.de/) の arm64 安定版 ZIP 2件を取得する。配布元の SHA256、両ツールの起動とバージョン、libx264 の有無を確認してから切り替える。更新失敗時は有効な旧版を維持する。システムや他のアプリの FFmpeg は変更しない。
+
+保存先は Windows が `%LOCALAPPDATA%\DeckReel\ffmpeg`、Mac が `~/Library/Caches/DeckReel/ffmpeg`。この ffmpeg フォルダーを削除した場合は再インストールが必要。
+
+## 単体テスト
+
+リポジトリのルートで、次を実行する。ビルド前でも実行できる。Go の依存モジュールを取得した後は外部通信や PowerPoint、VOICEVOX、FFmpeg のインストールは不要。下記の実機テスト用環境変数は設定しない。
+
+```powershell
+go test -count=1 -cover ./...
+go vet ./...
 ```
 
-Swiftだけで書かれたSwift Package Managerのパッケージです。アプリもCLIも1つの実行ファイルで、動画処理はmacOS標準のAVFoundationで行います。
-署名は既定でアドホックです。`DECKREEL_SIGN_IDENTITY` に証明書の名前を指定すると、その証明書で署名します（公証は自動化していません）。
+ファイル別に確認する場合は `go test -count=1 -coverprofile=coverage.out ./...` と `go tool cover -func coverage.out` を使う。カバレッジは Go の文を実行した割合。画面操作や動画の見た目は含まない。
 
-v0.2.0でGoからSwiftに移行しました。以前の作業フォルダのキャッシュは自動で作り直されます。
-PowerPoint実機操作、VOICEVOXの聴取品質、長尺資料での確認は継続中です。
+テスト用の PPTX はメモリ上で組み立て、音声 API と配布元の応答は模擬する。変換のテストでは外部アプリの呼び出しだけを差し替え、全件再生成、一時ファイルの削除、処理中止、出力先の競合を一時フォルダーで検証する。
 
-[要件](docs/requirements.md)・[設計](docs/design.md)・[開発と検証](docs/development.md)を参照してください。
+別の資料や保存先を選ぶと上書きのチェックは解除される。Node.js がある場合は `node --test tests/overwrite.cjs` で画面の上書き許可の引き継ぎを検査できる。
+
+## 実機テスト
+
+両 OS で環境変数 `DECKREEL_INSTALL_TEST=1` を設定し、`go test -count=1 -v -run TestInstallArchive .` で一時フォルダーへの初回導入、短い動画の生成、再導入を検証できる。配布元への通信が発生する。
+
+### 4解像度と音声同期の検査
+
+`TestMovie` は 4:3 の `720.pptx`（白地に Slide 1〜3、2枚目は非表示、1・3枚目に読み上げノート）を使う。VOICEVOX を起動しておく。次は Mac で以前の検証画像を使う例。画像フォルダーには `720-1.png` と `720-3.png` を用意する。
+
+```sh
+DECKREEL_FIXTURE="$PWD/work/probe" DECKREEL_IMAGES="$PWD/work/images" \
+DECKREEL_INSTALLED=1 DECKREEL_MOVIE=1 DECKREEL_LONG=1 \
+go test -count=1 -v -run '^TestMovie$' .
+```
+
+- `DECKREEL_IMAGES` を省略すると PowerPoint から実際に画像を取得する。指定時は保存済み画像を各解像度に合わせるため、PowerPoint 連携の検証は含まれない。
+- `DECKREEL_INSTALLED=1` は DeckReel 専用の導入済みツールを使う。省略時は配布元から一時フォルダーに取得する。
+- `DECKREEL_LONG=1` は最終回の結合リストを120回繰り返す。全フレームを元画像と比較し、各区間の音声を結合前の波形と照合する。
+
+以下は Windows 用。PowerPoint が閉じている状態で実行する。テストでは一時フォルダーに4種類の解像度で動画を生成し、出力形式と再実行を検証する。動画の実機テストも配布元からツールを取得する。
+
+```powershell
+$result = .\tests\export.ps1
+$env:DECKREEL_FIXTURE = $result[0]
+$env:DECKREEL_VOICEVOX = "1"
+$env:DECKREEL_MOVIE = "1"
+$env:DECKREEL_INSTALL_TEST = "1"
+go test -tags "production,desktop" -count=1 ./...
+```
+
+## 開発資料とライセンス
+
+[作業ルール](AGENTS.md)・[移植計画](docs/migration-plan.md)・[検証状況と残作業](docs/handover.md)
+
+旧 `next/` の Go・Wails 版が現在の開発対象です。従来の Swift 版（GUI・CLI）とそのビルド手順は Git 履歴にあります。`git show 2d2aa6d:README.md` で当時の説明を参照できます。
+
+DeckReel には [GNU GPL バージョン3](LICENSE)（`GPL-3.0-only`）を適用します。外部ライブラリや外部ツールには、それぞれのライセンスが適用されます。

@@ -6,13 +6,21 @@ on:
 permissions:
   contents: read
 jobs:
-  macos:
-    runs-on: macos-15
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - run: swift --version
-      - run: swift test
-      - run: ./scripts/build-app.sh
-      - run: ./scripts/build-cli.sh
-      - run: ./dist/deckreel --version
-      - run: ./dist/deckreel --help
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+      - run: go version
+      - run: go test -count=1 ./...
+      - run: go vet ./...
+      - run: node --test tests/overwrite.cjs
+      - run: go run ./buildtools
+      - if: runner.os == 'macOS'
+        run: codesign --verify --strict work/DeckReel.app

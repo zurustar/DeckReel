@@ -1,22 +1,15 @@
-# Swift Package Manager
-/.build/
-/.swiftpm/
-*.xcodeproj/
-xcuserdata/
-
-# env file
-.env
-
-# Editor/IDE
-# .idea/
-# .vscode/
-
-# Local inputs, generated media, and build outputs
-.DS_Store
+# Build outputs and local verification files
 /work/
 /dist/
+/coverage.out
+/DeckReel
+/DeckReel.exe
 *.pptx
 *.mp4
 *.wav
 *.aiff
+
+# Local settings
+.DS_Store
+.env
 .env.*
