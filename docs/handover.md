@@ -2,15 +2,23 @@
 
 ## 現在地
 
-[移植計画](migration-plan.md)の第3段階を進めている。現行 Swift 版はそのまま残し、[次世代版](../next/README.md)の作業は `next/` 内で進める。Windows x64 では Go 1.27.5、Wails v2、静的 HTML・CSS・JavaScript で GUI を実装し、4解像度での MP4 生成と再実行を確認済み。Mac は PDF の画像化まで検証済み。
+[移植計画](migration-plan.md)の第3段階を進めている。現行 Swift 版はそのまま残し、[次世代版](../next/README.md)の作業は `next/` 内で進める。Windows x64 では Go 1.27.5、Wails v2、静的 HTML・CSS・JavaScript で GUI を実装し、4解像度での MP4 生成と再実行を確認済み。Mac は PowerPoint からの画像出力と、出力画像からの動画生成を分けて検証済み。
 
 ## Apple Silicon での検証状況
 
-PowerPoint 16.118.1 の PowerPoint.sdef に save as PNG はあるが、スライド単位で寸法を指定する export コマンドは見つからなかった。検証スクリプトでは open のタイムアウトがあり、PNG の直接出力は未確認。16:9 の3枚（2枚目非表示）から得た2ページの PDF を使い、Go の Core Graphics 実装で 1.png、3.png（各1920×1080）と Note 1、Note 3 の対応を確認した。4:3 は非表示ページを含む合成 PDF で1440×1080の四隅と中央の色を検査した。実資料での画質・順序の目視確認は残る。
+PowerPoint 16.118.1 の PowerPoint.sdef に save as PNG はあるが、スライド単位で寸法を指定する export コマンドは見つからなかった。検証スクリプトでは open のタイムアウトがあり、PNG の直接出力は未確認。16:9 の3枚（2枚目非表示）から得た2ページの PDF を使い、Go の Core Graphics 実装で 1.png、3.png（各1920×1080）と Note 1、Note 3 の対応を確認した。4:3 は非表示ページを含む合成 PDF で1440×1080の四隅と中央の色を検査した。
 
-`next/` で `go test -count=1 ./...` と `go vet ./...` が通る。上記16:9の PPTX と PDF を同じベース名で置き、`DECKREEL_PDF_BASE=/absolute/path/960 go test -v -run TestExportedPDF` で再検証できる。PowerPoint は起動しない。
+その後、DeckReel の render を呼ぶ実機テストで PowerPoint 16.118.1 が作業コピーを開き、PDF 保存、クローズ、PNG 生成まで成功。16:9 は 1920×1080、4:3 は 1440×1080。両方で Slide 1、Slide 3 の文字を画像で確認し、非表示の2枚目は出力されなかった。
 
-`renderer_darwin.go` は作業コピーを名前で指定して PDF に保存する。次は DeckReel からの一連の実機確認（両比率、既存資料との共存、キャンセル時にコピーが残る問題、Automation 許可）と FFmpeg 対応。配布ビルドはまだ Windows 専用。
+再検証には Windows と同じ構成の 960.pptx と 720.pptx を用意し、次を next/ で実行する。PowerPoint が起動する。画像を残す場合のみ DECKREEL_MAC_OUTPUT に空のディレクトリの絶対パスを設定する。
+
+```sh
+DECKREEL_MAC_FIXTURE="$PWD/work/probe" go test -count=1 -v -run '^TestMacPowerPoint$' .
+```
+
+別途、一時テストで上記 PNG を pipeline.convert に渡し、ローカルの arm64 版 FFmpeg / FFprobe 9.0.2 と VOICEVOX Engine 0.26.1（ずんだもん、スタイル3）を使用。両資料とも 1920×1080、2fps、H.264 と AAC 48 kHz が各5秒。再実行で各2枚のキャッシュを使用し、初回と同一の MP4 を生成した。通常の go test ./... と go vet ./... は PowerPoint 不要。
+
+次は Mac 用 FFmpeg の取得・同梱・更新を実装し、GUI で通し検証する。配布ビルドはまだ Windows 専用。既存資料との共存、中止時のコピーの後処理、アプリの Automation 許可、4解像度での音声同期は未検証。
 
 ## Mac での作業計画（着手時）
 

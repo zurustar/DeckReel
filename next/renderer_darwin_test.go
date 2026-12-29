@@ -103,3 +103,53 @@ func TestPDFWithHiddenPage(t *testing.T) {
 		t.Fatal("hidden slide")
 	}
 }
+
+// Opt in explicitly: this exercises the same PowerPoint automation as convert.
+func TestMacPowerPoint(t *testing.T) {
+	root := os.Getenv("DECKREEL_MAC_FIXTURE")
+	if root == "" {
+		t.Skip("set DECKREEL_MAC_FIXTURE to the directory containing 960.pptx and 720.pptx")
+	}
+	for _, w := range []int{960, 720} {
+		input := filepath.Join(root, fmt.Sprint(w, ".pptx"))
+		dir := t.TempDir()
+		t.Log("rendering", input)
+		if err := render(t.Context(), dir, input, 1920, 1080); err != nil {
+			t.Fatal(err)
+		}
+		for _, n := range []int{1, 3} {
+			path := filepath.Join(dir, fmt.Sprint(n, ".png"))
+			f, err := os.Open(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			img, err := png.Decode(f)
+			f.Close()
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Log(n, img.Bounds())
+			if img.Bounds().Dx() != 2*w || img.Bounds().Dy() != 1080 {
+				t.Fatal("wrong dimensions")
+			}
+			if out := os.Getenv("DECKREEL_MAC_OUTPUT"); out != "" {
+				data, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				dst, err := os.OpenFile(filepath.Join(out, fmt.Sprintf("%d-%d.png", w, n)), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+				if err != nil {
+					t.Fatal(err)
+				}
+				_, err = dst.Write(data)
+				closeErr := dst.Close()
+				if err != nil || closeErr != nil {
+					t.Fatal(err, closeErr)
+				}
+			}
+		}
+		if _, err := os.Stat(filepath.Join(dir, "2.png")); !os.IsNotExist(err) {
+			t.Fatal("hidden slide")
+		}
+	}
+}
