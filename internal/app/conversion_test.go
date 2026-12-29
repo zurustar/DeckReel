@@ -5,6 +5,7 @@ import (
 	"context"
 	"deckreel/internal/pptx"
 	"deckreel/internal/voicevox"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"image"
@@ -25,6 +26,7 @@ type fixture struct {
 	spoken          []string
 	clips, fail     int
 	probe, manifest string
+	lengths, audio  []string // "-t" and "-af" of each clip
 }
 
 func (f *fixture) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -36,7 +38,7 @@ func (f *fixture) RoundTrip(req *http.Request) (*http.Response, error) {
 		f.spoken = append(f.spoken, req.URL.Query().Get("text"))
 		data = "{}"
 	case "/synthesis":
-		data = "RIFF....WAVE" + strings.Repeat("0", 50)
+		data = string(testWAV(24000, 28800)) // 1.2 seconds
 	default:
 		return nil, errors.New("unexpected request")
 	}
@@ -73,6 +75,16 @@ func newFixture(t *testing.T) *fixture {
 		}
 		dest := args[len(args)-1]
 		if strings.HasSuffix(dest, ".mov") {
+			for i, a := range args {
+				switch a {
+				case "-shortest":
+					return nil, errors.New("-shortest overshoots long narration")
+				case "-t":
+					f.lengths = append(f.lengths, args[i+1])
+				case "-af":
+					f.audio = append(f.audio, args[i+1])
+				}
+			}
 			f.clips++
 			if f.clips == f.fail {
 				return nil, errors.New("clip failed")
@@ -321,5 +333,59 @@ func TestCredit(t *testing.T) {
 	}
 	if missingCredit([]pptx.Slide{{Position: 1}}, "声") != "" {
 		t.Fatal("silent slide")
+	}
+}
+
+func testWAV(rate, samples int) []byte {
+	b := make([]byte, 44+2*samples)
+	copy(b, "RIFF")
+	binary.LittleEndian.PutUint32(b[4:], uint32(36+2*samples))
+	copy(b[8:], "WAVEfmt ")
+	binary.LittleEndian.PutUint32(b[16:], 16)
+	binary.LittleEndian.PutUint16(b[20:], 1) // PCM
+	binary.LittleEndian.PutUint16(b[22:], 1) // mono
+	binary.LittleEndian.PutUint32(b[24:], uint32(rate))
+	binary.LittleEndian.PutUint32(b[28:], uint32(2*rate))
+	binary.LittleEndian.PutUint16(b[32:], 2)
+	binary.LittleEndian.PutUint16(b[34:], 16)
+	copy(b[36:], "data")
+	binary.LittleEndian.PutUint32(b[40:], uint32(2*samples))
+	return b
+}
+
+// Each clip ends 0.5 seconds after its speech, rounded up to a 2fps frame,
+// and only the first narrated slide starts with a pause. Long narration
+// (38.8 seconds) used to get about 18 seconds of silence from -shortest.
+func TestClipLength(t *testing.T) {
+	f := newFixture(t)
+	if err := f.run(t); err != nil {
+		t.Fatal(err)
+	}
+	// Slides 1 and 3 speak 1.2 s; slide 4 has no note and lasts 3 s.
+	if got := strings.Join(f.lengths, " "); got != "2.5 2.0 3.0" {
+		t.Fatal("clip lengths", got)
+	}
+	if !strings.Contains(f.audio[0], "adelay=500:all=1") || strings.Contains(f.audio[1], "adelay") {
+		t.Fatal("lead pause", f.audio)
+	}
+}
+
+func TestVoiceFrames(t *testing.T) {
+	for _, c := range []struct{ rate, samples, frames int }{
+		{24000, 0, 1},          // silence only
+		{24000, 12000, 2},      // exactly one frame of speech
+		{24000, 12001, 3},      // just over a frame
+		{24000, 931200, 79},    // 38.8 s -> 39.5 s
+		{48000, 48000 * 5, 11}, // other sample rates
+	} {
+		n, err := voiceFrames(testWAV(c.rate, c.samples))
+		if err != nil || n != c.frames {
+			t.Errorf("%d samples at %d Hz: %d frames, %v; want %d", c.samples, c.rate, n, err, c.frames)
+		}
+	}
+	for _, bad := range [][]byte{nil, []byte("RIFF....WAVE"), []byte("RIFF....WAVEdata\x00\x00\x00\x00")} {
+		if _, err := voiceFrames(bad); err == nil {
+			t.Errorf("accepted %q", bad)
+		}
 	}
 }

@@ -2,7 +2,7 @@
 <html lang="ja"><meta charset="utf-8"><link rel="stylesheet" href="style.css">
 <title>DeckReel</title>
 <main>
-<header><strong>DeckReel</strong><button id="tools">FFmpeg  …</button></header>
+<header><div class="brand"><strong>DeckReel</strong><small id="about">PowerPoint のスライドを音声付きの動画に変換するツールです。セリフは発表者ノートの文章を VOICEVOX で読み上げます。</small></div><button id="tools">FFmpeg  …</button></header>
 <fieldset id="settings">
 <button id="pick">PPTX をドロップ、またはクリックして選択</button>
 <label>話者<select id="voice"></select><button id="reload">再読込</button></label>
@@ -20,7 +20,7 @@
 </fieldset>
 <button id="create">動画を作成</button>
 <p role="status" id="status"></p>
-<details><summary>処理ログ</summary><pre id="log"></pre></details>
+<section id="logbox" aria-labelledby="logTitle"><h3 id="logTitle">処理ログ</h3><pre id="log" tabindex="0"></pre></section>
 </main>
 <dialog id="credit" aria-labelledby="creditTitle">
 <h2 id="creditTitle">音声クレジットの確認</h2>

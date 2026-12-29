@@ -5,6 +5,7 @@ import (
 	"deckreel/internal/fftools"
 	"deckreel/internal/pptx"
 	"deckreel/internal/voicevox"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -217,6 +218,7 @@ func (p pipeline) convert(ctx context.Context, j Job, log func(string)) error {
 		name := fmt.Sprintf("slide-%d.mov", i+1)
 		fmt.Fprintf(&manifest, "file '%s'\n", name)
 		audio := []string{"-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono:d=3"}
+		frames := 6 // 3 seconds for an empty note
 		if s.Notes != "" {
 			wav, e := client.Synthesize(ctx, s.Notes, j.Style, j.Speed)
 			if e != nil {
@@ -225,10 +227,22 @@ func (p pipeline) convert(ctx context.Context, j Job, log func(string)) error {
 			if e = os.WriteFile(filepath.Join(dir, "voice.wav"), wav, 0600); e != nil {
 				return e
 			}
-			audio = []string{"-i", "voice.wav", "-af", "aresample=48000,apad=pad_dur=0.5,asetnsamples=n=24000:p=1"}
+			if frames, e = voiceFrames(wav); e != nil {
+				return e
+			}
+			af := "aresample=48000"
+			if i == 0 {
+				// Pause before the first line, like the pause after each slide.
+				af += fmt.Sprintf(",adelay=%d:all=1", leadFrames*500)
+				frames += leadFrames
+			}
+			audio = []string{"-i", "voice.wav", "-af", af + ",apad=pad_dur=0.5,asetnsamples=n=24000:p=1"}
 		}
+		// -shortest overshoots by many seconds with a looped image and long
+		// audio, so the clip length is set from the frame count.
+		length := fmt.Sprintf("%d.%d", frames/2, frames%2*5)
 		args := append([]string{"-loop", "1", "-framerate", "2", "-i", image}, audio...)
-		if e = run(append(args, "-vf", filter, "-c:v", "libx264", "-preset", "veryfast", "-tune", "stillimage", "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "1", "-shortest", name)...); e != nil {
+		if e = run(append(args, "-vf", filter, "-c:v", "libx264", "-preset", "veryfast", "-tune", "stillimage", "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "1", "-t", length, name)...); e != nil {
 			return e
 		}
 	}
@@ -263,4 +277,43 @@ func (p pipeline) convert(ctx context.Context, j Job, log func(string)) error {
 		return os.Rename(temp, j.Output)
 	}
 	return publishNew(temp, j.Output)
+}
+
+// leadFrames is the silent start of the first narrated slide (2fps).
+const leadFrames = 1
+
+// voiceFrames returns the 2fps frame count of a narration: the speech, 0.5
+// seconds of silence, rounded up to the next frame.
+func voiceFrames(wav []byte) (int, error) {
+	if len(wav) < 12 || string(wav[:4]) != "RIFF" || string(wav[8:12]) != "WAVE" {
+		return 0, errors.New("音声の形式が不正です")
+	}
+	var rate, block uint64
+	for b := wav[12:]; len(b) >= 8; {
+		id, size := string(b[:4]), uint64(binary.LittleEndian.Uint32(b[4:8]))
+		b = b[8:]
+		if size > uint64(len(b)) {
+			size = uint64(len(b))
+		}
+		switch id {
+		case "fmt ":
+			if size < 16 {
+				return 0, errors.New("音声の形式が不正です")
+			}
+			rate = uint64(binary.LittleEndian.Uint32(b[4:8]))
+			block = uint64(binary.LittleEndian.Uint16(b[12:14]))
+		case "data":
+			if rate == 0 || block == 0 {
+				return 0, errors.New("音声の形式が不正です")
+			}
+			samples := size / block
+			return int((2*samples+rate-1)/rate) + 1, nil
+		}
+		if next := size + size%2; next < uint64(len(b)) {
+			b = b[next:]
+		} else {
+			break
+		}
+	}
+	return 0, errors.New("音声の形式が不正です")
 }

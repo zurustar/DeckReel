@@ -77,7 +77,7 @@ func (a *App) Create(job Job) (string, error) {
 // Run starts the DeckReel desktop application.
 func Run() error {
 	app := &App{}
-	return wails.Run(&options.App{Title: "DeckReel", Width: 720, Height: 740, MinWidth: 540, MinHeight: 620,
+	return wails.Run(&options.App{Title: "DeckReel", Width: 720, Height: 860, MinWidth: 540, MinHeight: 720,
 		AssetServer: &assetserver.Options{Assets: frontend.Assets},
 		DragAndDrop: &options.DragAndDrop{EnableFileDrop: true, DisableWebViewDrop: true},
 		OnStartup:   func(ctx context.Context) { app.ctx = ctx },

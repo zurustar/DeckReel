@@ -4,7 +4,9 @@ const api = window.go.app.App;
 let input = "", output = "", dictionary = "", busy = false;
 function report(message) {
   $("status").textContent = message;
-  $("log").textContent += message + "\n";
+  const log = $("log");
+  log.textContent += message + "\n";
+  log.scrollTop = log.scrollHeight; // the log area keeps its size and scrolls
 }
 function selectOutput(path) {
   if (output !== path) $("overwrite").checked = false;

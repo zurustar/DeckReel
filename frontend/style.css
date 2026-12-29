@@ -1,6 +1,7 @@
 *{box-sizing:border-box}
 body{margin:0;background:#f6f8fb;color:#192843;font:14px/1.6 "Yu Gothic UI",sans-serif}
-main{max-width:720px;margin:auto;padding:24px 32px}
+html,body{height:100%}
+main{max-width:720px;height:100%;margin:auto;padding:24px 32px;display:flex;flex-direction:column}
 header,label,.row,form{display:flex;align-items:center;gap:12px}
 dialog{width:min(500px,92vw);border:none;border-radius:14px;padding:24px;color:inherit}
 dialog::backdrop{background:#13274166}
@@ -10,9 +11,11 @@ form{justify-content:flex-end;margin-top:18px}
 #install,#copy,#continue{background:#087363;color:white}
 #credit form{flex-wrap:wrap}
 #tools{font-size:13px;padding:5px 10px}
-header{justify-content:space-between;margin-bottom:18px}
+header{justify-content:space-between;align-items:flex-start;margin-bottom:18px}
+.brand{display:flex;align-items:baseline;gap:12px;min-width:0}
+#about{font-size:12px;line-height:1.5}
 strong{font:700 24px "Segoe UI";letter-spacing:-1px}
-small,summary{color:#54657b}
+small{color:#54657b}
 fieldset{border:0;margin:0;padding:0;min-width:0}
 button,select{background:white;color:inherit;font:inherit;border:1px solid #ccd5df;border-radius:8px;padding:8px 14px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 button:hover{border-color:#077967}
@@ -26,4 +29,6 @@ input{accent-color:#077967}
 #create:hover{background:#065c4e}
 button:disabled{opacity:.6}
 pre,p{overflow-wrap:anywhere;white-space:pre-wrap}
-summary{cursor:pointer}
+#logbox{flex:1;min-height:120px;display:flex;flex-direction:column}
+h3{font-size:13px;font-weight:600;color:#54657b;margin:0 0 6px}
+#log{flex:1;min-height:0;margin:0;overflow:auto;background:white;border:1px solid #ccd5df;border-radius:8px;padding:8px 12px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace}
