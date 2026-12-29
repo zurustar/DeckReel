@@ -4,7 +4,7 @@
 
 [移植計画](migration-plan.md)の第3段階。現行 Swift 版は比較用に維持する。
 
-**次に行う作業**は、Mac の PowerPoint 連携で PDF 出力待ちが続く条件を調べ、GUI で残り3解像度を確認すること。保存ダイアログの初期値の確認は後回し。Windows 実機でも非同梱・キャッシュ廃止後の動作を確認する。
+**次に行う作業**は、Mac でも PowerPoint から PNG を直接出力し、[移植計画の条件](migration-plan.md#powerpoint-連携の境界)を満たせるか実機で検証すること。資料を開く段階と書き出す段階を分けて記録する。資料を開く際のタイムアウトだけでは PNG 直接出力の可否を判断できない。保存ダイアログの初期値の確認は後回し。Windows 実機でも非同梱・キャッシュ廃止後の動作を確認する。
 
 ## 解像度と長尺動画の検証
 
@@ -89,6 +89,6 @@ Windows で VOICEVOX 0.27.0 を起動し、[Go クライアント](../next/inter
 
 次世代 Mac 版は Apple Silicon（`darwin/arm64`）専用。アプリ本体と検証に使った FFmpeg・FFprobe は arm64 版。
 
-現行の [PowerPoint.swift](../Sources/DeckReelCore/PowerPoint.swift) と [Media.swift](../Sources/DeckReelCore/Media.swift) を PDF 経由の実装の参考にした。PNG 直接出力の再調査は GUI 検証の前提にしない。
+現行の [PowerPoint.swift](../Sources/DeckReelCore/PowerPoint.swift) と [Media.swift](../Sources/DeckReelCore/Media.swift) を PDF 経由の実装の参考にした。この PDF 経由の実装は暫定。Windows 開発時の移植計画（`7567468`）どおり、PNG 直接出力を優先する。
 
-[Microsoft の説明](https://support.microsoft.com/en-us/powerpoint/export-your-powerpoint-for-mac-presentation-as-a-different-file-format)で確認できたのは手動での PNG 出力とサイズ指定まで。[過去の失敗報告](https://www.macscripter.net/t/applescript-export-powerpoint-slides-to-png-not-working/74809)もあるため、現行バージョンで自動化できるかは未確定。直接出力に問題があっても、Mac 側だけ PDF 経由を維持できる。
+[Microsoft の説明](https://support.microsoft.com/en-us/powerpoint/export-your-powerpoint-for-mac-presentation-as-a-different-file-format)で確認できたのは手動での PNG 出力とサイズ指定まで。[過去の失敗報告](https://www.macscripter.net/t/applescript-export-powerpoint-slides-to-png-not-working/74809)もあるため、現行バージョンで自動化できるかは未確定。
