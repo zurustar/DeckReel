@@ -72,6 +72,10 @@ import (
 )
 
 func publishNew(from, to string) error { return unix.RenamexNp(from, to, unix.RENAME_EXCL) }
+
+// Replaced in tests to observe the files that exist when PowerPoint is called.
+var osascript = "/usr/bin/osascript"
+
 func command(ctx context.Context, dir, program string, args ...string) *exec.Cmd {
 	c := exec.CommandContext(ctx, program, args...)
 	c.Dir = dir
@@ -128,8 +132,18 @@ func render(ctx context.Context, dir, input string, width, height int) error {
 	if err != nil {
 		return err
 	}
+	// PowerPoint is sandboxed. osascript can hand it access to a file that
+	// exists, but a missing destination makes PowerPoint ask the user to grant
+	// access to the folder, which blocks unattended runs.
 	pdf := filepath.Join(dir, "slides.pdf")
-	out, err := command(ctx, dir, "/usr/bin/osascript", "-e", exportScript, src, pdf, filepath.Base(src)).CombinedOutput()
+	placeholder, err := os.OpenFile(pdf, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	if err := placeholder.Close(); err != nil {
+		return err
+	}
+	out, err := command(ctx, dir, osascript, "-e", exportScript, src, pdf, filepath.Base(src)).CombinedOutput()
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}

@@ -3,6 +3,8 @@
 package app
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"deckreel/internal/pptx"
 	"fmt"
@@ -151,5 +153,45 @@ func TestMacPowerPoint(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(dir, "2.png")); !os.IsNotExist(err) {
 			t.Fatal("hidden slide")
 		}
+	}
+}
+
+// Without an existing destination PowerPoint shows a folder access dialog
+// instead of saving, so the PDF must exist before osascript runs.
+func TestRenderCreatesPDFBeforePowerPoint(t *testing.T) {
+	dir := t.TempDir()
+	input := filepath.Join(t.TempDir(), "deck.pptx")
+	var deck bytes.Buffer
+	w := zip.NewWriter(&deck)
+	for part, data := range map[string]string{
+		"ppt/presentation.xml":            `<presentation xmlns:r="urn:test/relationships"><sldIdLst><sldId id="256" r:id="a"/></sldIdLst></presentation>`,
+		"ppt/_rels/presentation.xml.rels": `<Relationships><Relationship Id="a" Type="test/slide" Target="slides/1.xml"/></Relationships>`,
+		"ppt/slides/1.xml":                "<sld/>",
+	} {
+		entry, err := w.Create(part)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := entry.Write([]byte(data)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(input, deck.Bytes(), 0600); err != nil {
+		t.Fatal(err)
+	}
+	fake := filepath.Join(t.TempDir(), "osascript")
+	// argv: -e script src pdf name
+	if err := os.WriteFile(fake, []byte("#!/bin/sh\n[ -f \"$4\" ] || { echo missing \"$4\"; exit 3; }\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	old := osascript
+	osascript = fake
+	t.Cleanup(func() { osascript = old })
+	err := render(t.Context(), dir, input, 1920, 1080)
+	if err == nil || err.Error() != "PDF を開けません" {
+		t.Fatalf("PowerPoint was called without the PDF placeholder: %v", err)
 	}
 }
