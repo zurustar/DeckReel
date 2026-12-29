@@ -33,7 +33,7 @@ $("reload").onclick = load;
 $("pick").onclick = async () => selectInput(await api.Choose("pptx"));
 $("speed").oninput = e => $("rate").value = Number(e.target.value).toFixed(2) + " 倍";
 $("save").onclick = async () => {
-  const file = await api.Choose("mp4");
+  const file = await api.ChooseOutput(output);
   if (file) $("save").title = $("save").textContent = output = /\.mp4$/i.test(file) ? file : file + ".mp4";
 };
 $("dict").onclick = async () => {

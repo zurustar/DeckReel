@@ -13,7 +13,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"io/fs"
 	"os"
-
+	"path/filepath"
 	"strings"
 	"sync"
 )
@@ -30,11 +30,26 @@ type App struct {
 func (a *App) Speakers() ([]voicevox.Speaker, error) { return voicevox.Local().Speakers(a.ctx) }
 func (a *App) Choose(ext string) (string, error) {
 	filter := []runtime.FileFilter{{DisplayName: strings.ToUpper(ext), Pattern: "*." + ext}}
-	if ext == "mp4" {
-		return runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{Filters: filter, DefaultFilename: "DeckReel.mp4"})
-	}
 	return runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{Filters: filter})
 }
+func outputOptions(output string) runtime.SaveDialogOptions {
+	options := runtime.SaveDialogOptions{
+		Filters:         []runtime.FileFilter{{DisplayName: "MP4", Pattern: "*.mp4"}},
+		DefaultFilename: "DeckReel.mp4",
+	}
+	if filepath.IsAbs(output) && strings.EqualFold(filepath.Ext(output), ".mp4") {
+		options.DefaultFilename = filepath.Base(output)
+		dir := filepath.Dir(output)
+		if info, err := os.Stat(dir); err == nil && info.IsDir() {
+			options.DefaultDirectory = dir
+		}
+	}
+	return options
+}
+func (a *App) ChooseOutput(output string) (string, error) {
+	return runtime.SaveFileDialog(a.ctx, outputOptions(output))
+}
+
 func (a *App) Cancel() {
 	a.mu.Lock()
 	defer a.mu.Unlock()
