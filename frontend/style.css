@@ -12,8 +12,9 @@ form{justify-content:flex-end;margin-top:18px}
 #credit form{flex-wrap:wrap}
 #tools{font-size:13px;padding:5px 10px}
 header{justify-content:space-between;align-items:flex-start;margin-bottom:18px}
-.brand{display:flex;align-items:baseline;gap:12px;min-width:0}
-#about{font-size:12px;line-height:1.5}
+/* The second line of the description sits on the baseline of the title. */
+.brand{display:flex;align-items:flex-end;align-items:last baseline;gap:14px;min-width:0}
+#about{display:flex;flex-direction:column;font-size:12px;line-height:1.5}
 strong{font:700 24px "Segoe UI";letter-spacing:-1px}
 small{color:#54657b}
 fieldset{border:0;margin:0;padding:0;min-width:0}
