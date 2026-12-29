@@ -1,5 +1,7 @@
 # DeckReel Windows 試作版
 
+以下は現在の Windows 試作版の手順です。今後は[移植計画の共通化方針](../docs/migration-plan.md#共通化の方針)に従い、Windows・macOS ともに FFmpeg と FFprobe の同梱をやめ、アプリ内から初回インストールと更新を行う方式に移行します。
+
 `next/` 内の DeckReel 次世代版には [GNU GPL バージョン3](LICENSE)（`GPL-3.0-only`）を適用します。外部ライブラリや同梱ツールには、それぞれのライセンスが適用されます。
 
 Windows x64、Go 1.27.5、WebView2、デスクトップ版 PowerPoint、VOICEVOX で確認。PowerShell で `next` に移動して実行する。

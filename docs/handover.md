@@ -18,14 +18,17 @@ DECKREEL_MAC_FIXTURE="$PWD/work/probe" go test -count=1 -v -run '^TestMacPowerPo
 
 別途、一時テストで上記 PNG を pipeline.convert に渡し、ローカルの arm64 版 FFmpeg / FFprobe 9.0.2 と VOICEVOX Engine 0.26.1（ずんだもん、スタイル3）を使用。両資料とも 1920×1080、2fps、H.264 と AAC 48 kHz が各5秒。再実行で各2枚のキャッシュを使用し、初回と同一の MP4 を生成した。通常の go test ./... と go vet ./... は PowerPoint 不要。
 
-次は Mac 用 FFmpeg の取得・同梱・更新を実装し、GUI で通し検証する。配布ビルドはまだ Windows 専用。既存資料との共存、中止時のコピーの後処理、アプリの Automation 許可、4解像度での音声同期は未検証。
+## 次の作業
 
-## Mac での作業計画（着手時）
+[共通化の方針](migration-plan.md#共通化の方針)に従い、OS の制約で共通化できない部分だけを分ける。Windows 試作版は現在 FFmpeg・FFprobe を同梱している。Mac の検証で使ったローカル版は一時的な検証手段。
 
-1. Apple Silicon の Mac で PowerPoint のバージョンと AppleScript 辞書を確認する。検証資料は Git 管理外なので、16:9 と 4:3 の各3枚にスライド番号とノートを入れ、2枚目を非表示にして用意する。PNG の直接出力、実寸、順序、無人操作を調べる。難しければ下記の PDF 経由を試す。
-2. `next/` で `go test ./internal/...` を実行して共通部分を確認する。現時点でアプリ全体は Windows 専用。`renderer_windows.go` の `render`、`command`、`publishNew` に対応する macOS 実装を追加し、既存資料と出力ファイルを保護する。
-3. `buildtools/main.go`、`internal/fftools`、`bundle.go`、`main.go`、`pipeline.go`、`update.go` にある Windows 専用の取得先・実行ファイル名・同梱と更新処理を整理する。Mac 用の arm64 版を検証してから利用する。テストのキャッシュ隔離も Windows の LocalAppData 指定に依存している点に注意する。
-4. 実機で 2fps、4解像度、音声同期、話者選択、クレジット確認、差分再生成を確認し、結果をここに追記する。両 OS での比較が終わるまでは既存 Swift 版を移動・削除しない。
+1. Windows のビルド時の同梱と同梱版へのフォールバックを廃止し、既存の更新機能を両 OS 共通の初回導入・更新処理に拡張する。既存の有効な更新版は引き続き利用する。
+2. 両 OS で未導入、初回導入、オフライン再起動、更新成功・失敗、破損時の再導入を同じ手順で確認する。
+3. GUI で話者選択、クレジット確認、4解像度での 2fps 動画生成、音声同期、差分再生成を確認する。両 OS の比較が終わるまで現行 Swift 版は維持する。
+
+配布ビルドはまだ Windows 専用。既存資料との共存、中止時のコピーの後処理、アプリの Automation 許可、4解像度での音声同期は未検証。
+
+## Windows での画像出力検証
 
 Windows PowerPoint 16.0 build 20625 で [COM 検証スクリプト](../next/tests/export.ps1) を実行。16:9 は 1920×1080、4:3 は 1440×1080 の PNG を直接出力できた。両資料とも COM 側で非表示の2枚目を明示的にスキップ。Go で PPTX を読み、1・3枚目の番号とノート、対応する PNG ファイルの有無と実寸を確認した。通常終了時に検証資料を閉じて Quit を呼んだ。既存セッションとの共存や異常終了は未検証。
 
@@ -48,7 +51,7 @@ Windows で VOICEVOX 0.27.0 を起動し、[Go クライアント](../next/inter
 
 ## Mac 版の前提と参考情報
 
-次世代 Mac 版は Apple Silicon（`darwin/arm64`）専用。Apple Silicon 実機でアプリ本体と同梱する FFmpeg・FFprobe が arm64 で動作することを確認する。
+次世代 Mac 版は Apple Silicon（`darwin/arm64`）専用。Apple Silicon 実機でアプリ本体と導入後の FFmpeg・FFprobe が arm64 で動作することを確認する。
 
 現行の [PowerPoint.swift](../Sources/DeckReelCore/PowerPoint.swift) と [Media.swift](../Sources/DeckReelCore/Media.swift) を参照し、同じテスト資料で AppleScript による PNG 出力を検証する。
 
