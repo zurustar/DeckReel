@@ -20,12 +20,12 @@ const plist = `<?xml version="1.0" encoding="UTF-8"?>
 
 func build(platform, arch string, offline bool) error {
 	flags := "-s -w"
-	output := "work/DeckReel.exe"
+	output := "dist/DeckReel.exe"
 	switch platform + "/" + arch {
 	case "windows/amd64":
 		flags += " -H windowsgui"
 	case "darwin/arm64":
-		output = "work/DeckReel.app/Contents/MacOS/DeckReel"
+		output = "dist/DeckReel.app/Contents/MacOS/DeckReel"
 	default:
 		return fmt.Errorf("unsupported target: %s/%s", platform, arch)
 	}
@@ -41,10 +41,10 @@ func build(platform, arch string, offline bool) error {
 		return err
 	}
 	if platform == "darwin" {
-		if err := os.WriteFile("work/DeckReel.app/Contents/Info.plist", []byte(plist), 0644); err != nil {
+		if err := os.WriteFile("dist/DeckReel.app/Contents/Info.plist", []byte(plist), 0644); err != nil {
 			return err
 		}
-		sign := exec.Command("/usr/bin/codesign", "--force", "--sign", "-", "work/DeckReel.app")
+		sign := exec.Command("/usr/bin/codesign", "--force", "--sign", "-", "dist/DeckReel.app")
 		sign.Stderr = os.Stderr
 		return sign.Run()
 	}

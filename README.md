@@ -12,8 +12,8 @@ go run ./buildtools
 
 | 環境 | 起動するファイル | 補足 |
 | --- | --- | --- |
-| Windows x64 | `work/DeckReel.exe` | WebView2 が必要です。 |
-| Apple Silicon Mac | `work/DeckReel.app` | ローカル検証用にアドホック署名します。 |
+| Windows x64 | `dist/DeckReel.exe` | WebView2 が必要です。 |
+| Apple Silicon Mac | `dist/DeckReel.app` | ローカル検証用にアドホック署名します。 |
 
 Go の依存関係が揃っていれば `GOPROXY=off` の環境で `go run ./buildtools -offline` を使えます。Node.js、Wails CLI は不要です。
 

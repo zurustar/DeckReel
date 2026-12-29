@@ -12,7 +12,7 @@ func TestUnsupportedTarget(t *testing.T) {
 			t.Fatal(target)
 		}
 	}
-	if _, err := os.Stat("work"); !os.IsNotExist(err) {
+	if _, err := os.Stat("dist"); !os.IsNotExist(err) {
 		t.Fatal("unexpected output")
 	}
 }
