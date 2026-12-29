@@ -19,6 +19,10 @@ func main() {
 	if runtime.GOOS != "windows" || runtime.GOARCH != "amd64" {
 		panic("Windows x64 only")
 	}
+	buildWindows()
+}
+
+func buildWindows() {
 	check(os.MkdirAll("work", 0755))
 	file := "work/ffmpeg.zip"
 

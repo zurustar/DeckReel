@@ -40,7 +40,7 @@ func TestOfflineRejectsInvalidInputs(t *testing.T) {
 					t.Fatal("unexpected executable")
 				}
 			}()
-			main()
+			buildWindows()
 		})
 	}
 }

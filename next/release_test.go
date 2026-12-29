@@ -26,7 +26,7 @@ func (f fakeRelease) RoundTrip(req *http.Request) (*http.Response, error) {
 	return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(b))}, nil
 }
 func TestReleaseFailures(t *testing.T) {
-	t.Setenv("LocalAppData", t.TempDir())
+	isolateCache(t, t.TempDir())
 	a := App{ctx: t.Context()}
 	old := http.DefaultTransport
 	defer func() { http.DefaultTransport = old }()

@@ -45,7 +45,7 @@ func (f *fixture) RoundTrip(req *http.Request) (*http.Response, error) {
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	root := t.TempDir()
-	t.Setenv("LocalAppData", root)
+	isolateCache(t, root)
 	f := &fixture{job: Job{Input: filepath.Join(root, "input.pptx"), Output: filepath.Join(root, "out.mp4"), Style: 3, Speed: 1, Overwrite: true}, slides: []pptx.Slide{
 		{Position: 1, Notes: " A "}, {Position: 2, Hidden: true, Notes: "secret"}, {Position: 3, Notes: "B"}, {Position: 4}},
 		probe: "h264,1920,1080,2/1\naac,0/0"}
@@ -128,7 +128,11 @@ func TestBrokenCache(t *testing.T) {
 	if e := f.run(t); e != nil {
 		t.Fatal(e)
 	}
-	files, e := filepath.Glob(filepath.Join(filepath.Dir(f.job.Output), "DeckReel", "*", "*.mov"))
+	cacheRoot, err := os.UserCacheDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, e := filepath.Glob(filepath.Join(cacheRoot, "DeckReel", "*", "*.mov"))
 	if e != nil || len(files) != 3 {
 		t.Fatal(files, e)
 	}

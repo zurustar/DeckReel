@@ -2,9 +2,17 @@
 
 ## 現在地
 
-[移植計画](migration-plan.md)の第3段階に着手する。現行 Swift 版はそのまま残し、[次世代版](../next/README.md)の作業は `next/` 内で進める。Windows x64 では Go 1.27.5、Wails v2、静的 HTML・CSS・JavaScript で GUI を実装し、4解像度での MP4 生成と再実行を確認済み。Mac 実機検証は未着手。
+[移植計画](migration-plan.md)の第3段階を進めている。現行 Swift 版はそのまま残し、[次世代版](../next/README.md)の作業は `next/` 内で進める。Windows x64 では Go 1.27.5、Wails v2、静的 HTML・CSS・JavaScript で GUI を実装し、4解像度での MP4 生成と再実行を確認済み。Mac は PDF の画像化まで検証済み。
 
-## Mac で最初に行うこと
+## Apple Silicon での検証状況
+
+PowerPoint 16.118.1 の PowerPoint.sdef に save as PNG はあるが、スライド単位で寸法を指定する export コマンドは見つからなかった。検証スクリプトでは open のタイムアウトがあり、PNG の直接出力は未確認。16:9 の3枚（2枚目非表示）から得た2ページの PDF を使い、Go の Core Graphics 実装で 1.png、3.png（各1920×1080）と Note 1、Note 3 の対応を確認した。4:3 は非表示ページを含む合成 PDF で1440×1080の四隅と中央の色を検査した。実資料での画質・順序の目視確認は残る。
+
+`next/` で `go test -count=1 ./...` と `go vet ./...` が通る。上記16:9の PPTX と PDF を同じベース名で置き、`DECKREEL_PDF_BASE=/absolute/path/960 go test -v -run TestExportedPDF` で再検証できる。PowerPoint は起動しない。
+
+`renderer_darwin.go` は作業コピーを名前で指定して PDF に保存する。次は DeckReel からの一連の実機確認（両比率、既存資料との共存、キャンセル時にコピーが残る問題、Automation 許可）と FFmpeg 対応。配布ビルドはまだ Windows 専用。
+
+## Mac での作業計画（着手時）
 
 1. Apple Silicon の Mac で PowerPoint のバージョンと AppleScript 辞書を確認する。検証資料は Git 管理外なので、16:9 と 4:3 の各3枚にスライド番号とノートを入れ、2枚目を非表示にして用意する。PNG の直接出力、実寸、順序、無人操作を調べる。難しければ下記の PDF 経由を試す。
 2. `next/` で `go test ./internal/...` を実行して共通部分を確認する。現時点でアプリ全体は Windows 専用。`renderer_windows.go` の `render`、`command`、`publishNew` に対応する macOS 実装を追加し、既存資料と出力ファイルを保護する。
@@ -30,7 +38,7 @@ Windows で VOICEVOX 0.27.0 を起動し、[Go クライアント](../next/inter
 
 既存資料との共存、中止・異常終了、長尺資料での同期、出力後の再生・フォルダー表示、音声クレジット記録を確認・整備する。
 
-## Mac が使えるようになったら
+## Mac 版の前提と参考情報
 
 次世代 Mac 版は Apple Silicon（`darwin/arm64`）専用。Apple Silicon 実機でアプリ本体と同梱する FFmpeg・FFprobe が arm64 で動作することを確認する。
 

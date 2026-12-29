@@ -13,7 +13,7 @@ func TestMovie(t *testing.T) {
 	if root == "" || os.Getenv("DECKREEL_MOVIE") != "1" {
 		t.Skip()
 	}
-	t.Setenv("LocalAppData", t.TempDir())
+	isolateCache(t, t.TempDir())
 	j := Job{Input: filepath.Join(root, "720.pptx"), Output: filepath.Join(t.TempDir(), "test.mp4"), Speed: 1, Style: 3}
 	for i, width := range []int{0, 1280, 960, 768, 768} {
 		j.Width = width
@@ -37,4 +37,10 @@ func TestMovie(t *testing.T) {
 	if convert(context.Background(), j, func(string) {}) == nil {
 		t.Fatal("overwrite")
 	}
+}
+
+func isolateCache(t *testing.T, root string) {
+	t.Helper()
+	t.Setenv("LocalAppData", root)
+	t.Setenv("HOME", root)
 }
