@@ -63,11 +63,9 @@ import (
 	"deckreel/internal/pptx"
 	"fmt"
 	"golang.org/x/sys/unix"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"time"
 	"unsafe"
 )
 
@@ -102,32 +100,7 @@ const exportScript = `on run argv
  end tell
 end run`
 
-func render(ctx context.Context, dir, input string, width, height int) error {
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
-	defer cancel()
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	copyFile, err := os.CreateTemp(dir, "DeckReel-*.pptx")
-	if err != nil {
-		return err
-	}
-	src := copyFile.Name()
-	defer os.Remove(src)
-	original, err := os.Open(input)
-	if err != nil {
-		copyFile.Close()
-		return err
-	}
-	_, err = io.Copy(copyFile, original)
-	original.Close()
-	closeErr := copyFile.Close()
-	if err != nil {
-		return err
-	}
-	if closeErr != nil {
-		return closeErr
-	}
+func renderCopy(ctx context.Context, dir, src string, width, height int) error {
 	slides, err := pptx.Read(src)
 	if err != nil {
 		return err

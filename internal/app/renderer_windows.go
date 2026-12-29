@@ -51,9 +51,7 @@ func command(ctx context.Context, dir, program string, args ...string) *exec.Cmd
 	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	return c
 }
-func render(ctx context.Context, dir, input string, width, height int) error {
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
-	defer cancel()
+func renderCopy(ctx context.Context, dir, input string, width, height int) error {
 	c := command(ctx, dir, filepath.Join(os.Getenv("SystemRoot"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe"), "-NoProfile", "-NonInteractive", "-STA", "-Command", exportScript)
 	c.Env = append(os.Environ(), "DECK_INPUT="+input, fmt.Sprintf("DECK_WIDTH=%d", width), fmt.Sprintf("DECK_HEIGHT=%d", height))
 	c.Cancel = func() error { return os.WriteFile(filepath.Join(dir, "cancel"), nil, 0600) }
