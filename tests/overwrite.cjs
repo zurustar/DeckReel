@@ -12,7 +12,7 @@ test("overwrite permission stays with the selected destination", async () => {
   global.document = {getElementById:get};
   global.window = {
     runtime:{EventsOn(){}, OnFileDrop(fn){drop = fn;}},
-    go:{main:{App:{
+    go:{app:{App:{
       Speakers:async () => [],
       ToolInfo:async () => ({Current:"9.1"}),
       Choose:async () => selected,

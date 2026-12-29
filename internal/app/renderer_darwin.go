@@ -1,6 +1,6 @@
 //go:build arm64
 
-package main
+package app
 
 /*
 #cgo LDFLAGS: -framework CoreFoundation -framework CoreGraphics -framework ImageIO -framework UniformTypeIdentifiers

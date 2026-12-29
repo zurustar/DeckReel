@@ -69,7 +69,7 @@ go vet ./...
 
 ## 実機テスト
 
-両 OS で環境変数 `DECKREEL_INSTALL_TEST=1` を設定し、`go test -count=1 -v -run TestInstallArchive .` で一時フォルダーへの初回導入、短い動画の生成、再導入を検証できる。配布元への通信が発生する。
+両 OS で環境変数 `DECKREEL_INSTALL_TEST=1` を設定し、`go test -count=1 -v -run TestInstallArchive ./internal/app` で一時フォルダーへの初回導入、短い動画の生成、再導入を検証できる。配布元への通信が発生する。
 
 ### 4解像度と音声同期の検査
 
@@ -78,7 +78,7 @@ go vet ./...
 ```sh
 DECKREEL_FIXTURE="$PWD/work/probe" DECKREEL_IMAGES="$PWD/work/images" \
 DECKREEL_INSTALLED=1 DECKREEL_MOVIE=1 DECKREEL_LONG=1 \
-go test -count=1 -v -run '^TestMovie$' .
+go test -count=1 -v -run '^TestMovie$' ./internal/app
 ```
 
 - `DECKREEL_IMAGES` を省略すると PowerPoint から実際に画像を取得する。指定時は保存済み画像を各解像度に合わせるため、PowerPoint 連携の検証は含まれない。
@@ -95,6 +95,19 @@ $env:DECKREEL_MOVIE = "1"
 $env:DECKREEL_INSTALL_TEST = "1"
 go test -tags "production,desktop" -count=1 ./...
 ```
+
+## リポジトリ構成
+
+| ディレクトリ | 内容 |
+| --- | --- |
+| `cmd/deckreel/` | アプリのエントリーポイント |
+| `internal/app/` | Wails との連携、動画生成、PowerPoint 連携、ツール更新 |
+| `internal/fftools/`、`internal/pptx/`、`internal/voicevox/` | 配布ファイルの検証、資料の解析、音声合成 |
+| `frontend/` | 画面と埋め込み対象の定義 |
+| `buildtools/` | 両 OS 向けのビルド処理 |
+| `tests/` | 画面や PowerPoint の検証。Go の単体テストは対象パッケージ内に配置 |
+| `docs/` | 移植計画、引き継ぎメモ |
+| `dist/`、`work/` | アプリの出力先と検証用の作業場所。どちらも Git 管理外 |
 
 ## 開発資料とライセンス
 

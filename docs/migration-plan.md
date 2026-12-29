@@ -53,12 +53,13 @@ Swift 版の GUI、CLI、テスト、ビルド手順、専用の要件・設計�
 
 | ルートからの配置 | 役割 |
 | --- | --- |
-| `frontend/`、`main.go` | GUI、ファイル選択、進捗表示、キャンセル |
-| `pipeline.go` | 動画生成、動画検査、一時ファイルの管理 |
+| `cmd/deckreel/main.go` | アプリの起動 |
+| `frontend/`、`internal/app/app.go` | GUI、ファイル選択、進捗表示、キャンセル |
+| `internal/app/pipeline.go` | 動画生成、動画検査、一時ファイルの管理 |
 | `internal/pptx/` | スライド順、非表示情報、発表者ノートの抽出 |
 | `internal/voicevox/` | 話者一覧、音声合成 |
-| `update.go`、`internal/fftools/` | FFmpeg・FFprobe の導入、検証、更新 |
-| `renderer_windows.go`、`renderer_darwin.go` | PowerPoint 連携、外部コマンド実行、上書き防止 |
+| `internal/app/update.go`、`internal/fftools/` | FFmpeg・FFprobe の導入、検証、更新 |
+| `internal/app/renderer_windows.go`、`internal/app/renderer_darwin.go` | PowerPoint 連携、外部コマンド実行、上書き防止 |
 
 ### PowerPoint 連携の境界
 

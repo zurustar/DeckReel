@@ -1,14 +1,15 @@
-package main
+package app
 
 import (
 	"context"
-	"deckreel/internal/fftools"
-	"path/filepath"
-
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"deckreel/frontend"
+	"deckreel/internal/fftools"
 )
 
 func TestUpdate(t *testing.T) {
@@ -64,7 +65,7 @@ func TestInstallArchive(t *testing.T) {
 	}
 }
 func TestGuide(t *testing.T) {
-	b, e := web.ReadFile("frontend/index.html")
+	b, e := frontend.Assets.ReadFile("index.html")
 	if e != nil {
 		t.Fatal(e)
 	}

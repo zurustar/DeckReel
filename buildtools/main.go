@@ -32,7 +32,7 @@ func build(platform, arch string, offline bool) error {
 	if err := os.MkdirAll(filepath.Dir(output), 0755); err != nil {
 		return err
 	}
-	cmd := exec.Command("go", "build", "-tags", "production,desktop", "-ldflags", flags, "-o", output, ".")
+	cmd := exec.Command("go", "build", "-tags", "production,desktop", "-ldflags", flags, "-o", output, "./cmd/deckreel")
 	if offline {
 		cmd.Env = append(os.Environ(), "GOPROXY=off")
 	}

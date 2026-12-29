@@ -1,25 +1,21 @@
-package main
+package app
 
 import (
 	"context"
-
-	"deckreel/internal/voicevox"
-	"embed"
 	"errors"
-	"fmt"
-	"github.com/wailsapp/wails/v2"
-	"github.com/wailsapp/wails/v2/pkg/options"
-	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
-	"github.com/wailsapp/wails/v2/pkg/runtime"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
-)
 
-//go:embed frontend
-var web embed.FS
+	"deckreel/frontend"
+	"deckreel/internal/voicevox"
+
+	"github.com/wailsapp/wails/v2"
+	"github.com/wailsapp/wails/v2/pkg/options"
+	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/runtime"
+)
 
 type App struct {
 	ctx    context.Context
@@ -77,11 +73,12 @@ func (a *App) Create(job Job) (string, error) {
 	}
 	return "", err
 }
-func main() {
+
+// Run starts the DeckReel desktop application.
+func Run() error {
 	app := &App{}
-	assets, _ := fs.Sub(web, "frontend")
-	err := wails.Run(&options.App{Title: "DeckReel", Width: 720, Height: 740, MinWidth: 540, MinHeight: 620,
-		AssetServer: &assetserver.Options{Assets: assets},
+	return wails.Run(&options.App{Title: "DeckReel", Width: 720, Height: 740, MinWidth: 540, MinHeight: 620,
+		AssetServer: &assetserver.Options{Assets: frontend.Assets},
 		DragAndDrop: &options.DragAndDrop{EnableFileDrop: true, DisableWebViewDrop: true},
 		OnStartup:   func(ctx context.Context) { app.ctx = ctx },
 		OnBeforeClose: func(ctx context.Context) bool {
@@ -94,7 +91,4 @@ func main() {
 			return false
 		},
 		Bind: []interface{}{app}})
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-	}
 }

@@ -1,6 +1,6 @@
 //go:build arm64
 
-package main
+package app
 
 import (
 	"context"

@@ -18,6 +18,12 @@ PowerPoint 16.118.1 で、16:9 と 4:3 の作業コピーに対して AppleScrip
 DECKREEL_PNG_FIXTURE="$PWD/work/probe" go test -count=1 -v -run '^TestDirectPNG$' ./tests
 ```
 
+## ソース配置の整理
+
+起動処理を `cmd/deckreel/`、アプリ本体とそのテストを `internal/app/`、画面の埋め込み定義を `frontend/` に移した。ルートから `go run ./buildtools` と `go test ./...` を使う。個別の実機テストは [README](../README.md) を参照する。
+
+移動後に Go の単体テスト、`go vet`、画面の模擬テスト、Mac のビルドと署名検査、Windows のクロスビルドを実施。GUI の実機再確認と GitHub Actions の実行は未確認。
+
 ## ルート移行後の検証
 
 リポジトリ直下で Go の全パッケージの単体テスト、`go vet ./...`、上書き保護の画面テストを実行し成功した。Mac arm64 のアプリをビルドして署名を検査し、Windows x64 のアプリとテストをクロスビルドした。GitHub Actions 上の CI と Windows 実機での動作は未確認。アプリの正式なビルド出力先は `dist/`、検証資料と一時ファイルの保存先は `work/` とする。どちらも Git 管理から除外する。
@@ -71,7 +77,7 @@ PowerPoint 16.118.1 の PowerPoint.sdef に save as PNG はあるが、スライ
 再検証には Windows と同じ構成の 960.pptx と 720.pptx を用意し、次をリポジトリ直下で実行する。PowerPoint が起動する。画像を残す場合のみ DECKREEL_MAC_OUTPUT に空のディレクトリの絶対パスを設定する。
 
 ```sh
-DECKREEL_MAC_FIXTURE="$PWD/work/probe" go test -count=1 -v -run '^TestMacPowerPoint$' .
+DECKREEL_MAC_FIXTURE="$PWD/work/probe" go test -count=1 -v -run '^TestMacPowerPoint$' ./internal/app
 ```
 
 別途、一時テストで上記 PNG を pipeline.convert に渡し、ローカルの arm64 版 FFmpeg / FFprobe 9.0.2 と VOICEVOX Engine 0.26.1（ずんだもん、スタイル3）を使用。両資料とも 1920×1080、2fps、H.264 と AAC 48 kHz が各5秒。通常の go test ./... と go vet ./... は PowerPoint 不要。

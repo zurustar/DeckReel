@@ -1,6 +1,6 @@
 "use strict";
 const $ = id => document.getElementById(id);
-const api = window.go.main.App;
+const api = window.go.app.App;
 let input = "", output = "", dictionary = "", busy = false;
 function report(message) {
   $("status").textContent = message;
