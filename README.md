@@ -10,7 +10,14 @@ Windows x64 または Apple Silicon 搭載の Mac で使えます。デスクト
 
 DeckReel はソースコードで配布しています。初回は次の手順でアプリを作成します。ダウンロードにはインターネット接続が必要です。
 
-1. [Go](https://go.dev/dl/) 1.26.0 以上を用意してください。すでに条件を満たしていれば、再インストールは不要です。Windows では WebView2、Mac では Xcode Command Line Tools も必要です。
+1. [Go](https://go.dev/dl/) 1.26.0 以上を用意してください。すでに条件を満たしていれば、再インストールは不要です。
+
+   **Mac のみ** — [Xcode Command Line Tools](https://developer.apple.com/documentation/xcode/installing-the-command-line-tools/) が未導入の場合は、「ターミナル」で次のコマンドを実行します。表示された画面で「インストール」を選び、完了するまで待ってください。
+
+   ```sh
+   xcode-select --install
+   ```
+
 2. このページ上部の「Code」→「Download ZIP」でダウンロードし、ZIP ファイルを展開します。
 3. Windows では PowerShell、Mac ではターミナルで、展開したフォルダーの中の `go.mod` がある場所を開き、次のコマンドを実行します。
 

@@ -2,7 +2,7 @@
 
 ## タスク一覧
 
-ユーザーの指示で v0.3.0 の公開は保留。GitHub Actions の実行 52628543324 は Windows 成功後、Mac 待機中にキャンセルした。Windows で README を利用者向けに整理し、テスト手順を[開発と検証](development.md)に移した。README の Go 要件は 1.26.0 以上とし、推奨ツールチェーンと CI は 1.27.5 のまま。文書のみの変更で、GUI・実機テストは再実行していない。
+ユーザーの指示で v0.3.0 の公開は保留。GitHub Actions の実行 52628543324 は Windows 成功後、Mac 待機中にキャンセルした。Windows で README を利用者向けに整理し、テスト手順を[開発と検証](development.md)に移した。README の Go 要件は 1.26.0 以上とし、推奨ツールチェーンと CI は 1.27.5 のまま。Windows で README から WebView2 の記載を削除し、Apple の案内に沿って Mac の導入コマンドを追記した。文書のみの変更で、GUI・実機テストは再実行していない。
 
 v0.3.0 の公開準備として、Windows での実機検証と作業コピーの修正を含む版を選定した。配布対象はソースコードのみ。両 OS の CI 結果は GitHub Actions、公開状態は GitHub Releases で確認する。作業コピー共通化後の Mac 実機での再検証は残る。
 
