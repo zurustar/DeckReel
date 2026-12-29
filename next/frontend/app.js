@@ -6,13 +6,18 @@ function report(message) {
   $("status").textContent = message;
   $("log").textContent += message + "\n";
 }
+function selectOutput(path) {
+  if (output !== path) $("overwrite").checked = false;
+  output = path;
+  $("save").title = $("save").textContent = output;
+}
 function selectInput(file) {
   if (!file || busy) return;
   if (!/\.pptx$/i.test(file)) return report("PPTX を選択してください");
+  if (input !== file) $("overwrite").checked = false;
   input = file;
   $("pick").textContent = file.split(/[\\/]/).pop();
-  output = file.replace(/\.pptx$/i, ".mp4");
-  $("save").title = $("save").textContent = output;
+  selectOutput(file.replace(/\.pptx$/i, ".mp4"));
 }
 async function load() {
   const list = $("voice"), previous = list.value;
@@ -34,7 +39,7 @@ $("pick").onclick = async () => selectInput(await api.Choose("pptx"));
 $("speed").oninput = e => $("rate").value = Number(e.target.value).toFixed(2) + " 倍";
 $("save").onclick = async () => {
   const file = await api.ChooseOutput(output);
-  if (file) $("save").title = $("save").textContent = output = /\.mp4$/i.test(file) ? file : file + ".mp4";
+  if (file) selectOutput(/\.mp4$/i.test(file) ? file : file + ".mp4");
 };
 $("dict").onclick = async () => {
   const file = await api.Choose("json");
