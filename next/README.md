@@ -60,6 +60,20 @@ go vet ./...
 
 両 OS で環境変数 `DECKREEL_INSTALL_TEST=1` を設定し、`go test -count=1 -v -run TestInstallArchive .` で一時フォルダーへの初回導入、短い動画の生成、再導入を検証できる。配布元への通信が発生する。
 
+### 4解像度と音声同期の検査
+
+`TestMovie` は 4:3 の `720.pptx`（白地に Slide 1〜3、2枚目は非表示、1・3枚目に読み上げノート）を使う。VOICEVOX を起動しておく。次は Mac で以前の検証画像を使う例。画像フォルダーには `720-1.png` と `720-3.png` を用意する。
+
+```sh
+DECKREEL_FIXTURE="$PWD/work/probe" DECKREEL_IMAGES="$PWD/work/images" \
+DECKREEL_INSTALLED=1 DECKREEL_MOVIE=1 DECKREEL_LONG=1 \
+go test -count=1 -v -run '^TestMovie$' .
+```
+
+- `DECKREEL_IMAGES` を省略すると PowerPoint から実際に画像を取得する。指定時は保存済み画像を各解像度に合わせるため、PowerPoint 連携の検証は含まれない。
+- `DECKREEL_INSTALLED=1` は DeckReel 専用の導入済みツールを使う。省略時は配布元から一時フォルダーに取得する。
+- `DECKREEL_LONG=1` は最終回の結合リストを120回繰り返す。全フレームを元画像と比較し、各区間の音声を結合前の波形と照合する。
+
 以下は Windows 用。PowerPoint が閉じている状態で実行する。テストでは一時フォルダーに4種類の解像度で動画を生成し、出力形式と再実行を検証する。動画の実機テストも配布元からツールを取得する。
 
 ```powershell

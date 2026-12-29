@@ -81,12 +81,14 @@ func prepareTools(dir string) (string, error) {
 	}
 	return tool.Version, tool.extract(root, dir)
 }
-func convert(ctx context.Context, j Job, log func(string)) error {
-	p := pipeline{read: pptx.Read, render: render, voice: voicevox.Local(), prepare: prepareTools,
+func defaultPipeline() pipeline {
+	return pipeline{read: pptx.Read, render: render, voice: voicevox.Local(), prepare: prepareTools,
 		exec: func(ctx context.Context, dir, name string, args ...string) ([]byte, error) {
 			return command(ctx, dir, filepath.Join(dir, name), args...).CombinedOutput()
 		}}
-	return p.convert(ctx, j, log)
+}
+func convert(ctx context.Context, j Job, log func(string)) error {
+	return defaultPipeline().convert(ctx, j, log)
 }
 func (p pipeline) convert(ctx context.Context, j Job, log func(string)) error {
 	switch j.Width {
