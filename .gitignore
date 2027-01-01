@@ -4,6 +4,7 @@
 /coverage.out
 /DeckReel
 /DeckReel.exe
+/cmd/deckreel/*.syso
 *.pptx
 *.mp4
 *.wav

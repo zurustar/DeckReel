@@ -13,10 +13,13 @@ const plist = `<?xml version="1.0" encoding="UTF-8"?>
 <key>CFBundleExecutable</key><string>DeckReel</string>
 <key>CFBundleIdentifier</key><string>local.deckreel.next</string>
 <key>CFBundleName</key><string>DeckReel</string>
+<key>CFBundleIconFile</key><string>DeckReel</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSAppleEventsUsageDescription</key><string>スライドを画像に変換するため、PowerPoint で資料のコピーを開いて PDF に保存します。</string>
 </dict></plist>`
+
+const sysoPath = "cmd/deckreel/rsrc_windows_amd64.syso"
 
 func build(platform, arch string, offline bool) error {
 	flags := "-s -w"
@@ -32,6 +35,17 @@ func build(platform, arch string, offline bool) error {
 	if err := os.MkdirAll(filepath.Dir(output), 0755); err != nil {
 		return err
 	}
+	if platform == "windows" {
+		// アイコンのリソースは main パッケージに一時的に置き、ビルド後に消す
+		res, err := syso()
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(sysoPath, res, 0644); err != nil {
+			return err
+		}
+		defer os.Remove(sysoPath)
+	}
 	cmd := exec.Command("go", "build", "-tags", "production,desktop", "-ldflags", flags, "-o", output, "./cmd/deckreel")
 	if offline {
 		cmd.Env = append(os.Environ(), "GOPROXY=off")
@@ -42,6 +56,16 @@ func build(platform, arch string, offline bool) error {
 	}
 	if platform == "darwin" {
 		if err := os.WriteFile("dist/DeckReel.app/Contents/Info.plist", []byte(plist), 0644); err != nil {
+			return err
+		}
+		icon, err := icns()
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll("dist/DeckReel.app/Contents/Resources", 0755); err != nil {
+			return err
+		}
+		if err := os.WriteFile("dist/DeckReel.app/Contents/Resources/DeckReel.icns", icon, 0644); err != nil {
 			return err
 		}
 		sign := exec.Command("/usr/bin/codesign", "--force", "--sign", "-", "dist/DeckReel.app")

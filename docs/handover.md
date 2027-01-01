@@ -10,6 +10,14 @@ v0.3.0 の公開準備として、Windows での実機検証と作業コピー�
 
 **次に行う作業**は、同一の画質比較用資料と Mac・Windows の出力をそろえて比較すること。Windows では中止・異常終了、旧版からの移行を引き続き確認する。Mac では作業コピー処理の共通化後に PDF 経由の出力を再確認し、以前 PDF が生成されずに停止した事象の再現を確認する。
 
+## アプリのアイコン（2027-01-01）
+
+ユーザーの指示でアイコンを作成した（[移植計画](migration-plan.md#ユーザーの指示による変更2027-01-01)）。`buildtools/icon/deckreel.png`（1024px）から、`go run ./buildtools` が Mac の .icns（16〜1024px の PNG 11項目）と Windows のリソース（RT_ICON 1〜7 番に 256〜16px の PNG、RT_GROUP_ICON 3 番）を作る。Wails は 3 番のアイコンをウインドウに使う。
+
+- **Mac 実機（Apple Silicon）**　`go run ./buildtools` で `DeckReel.app` を作り、`codesign --verify --strict` に合格。`iconutil` で .icns を展開でき、Finder（NSWorkspace）が返すアプリのアイコンが新しい絵になったことを確認した。Dock での表示は目視していない。
+- **Windows（Mac からのクロスビルド）**　`TestSyso` が Windows 用の実行ファイルを実際にリンクし、.rsrc の 3 番のまとめから全サイズの PNG をたどれることを確かめる。アプリ本体も Mac から `GOOS=windows` でビルドでき、.rsrc が含まれた。
+- **未確認**　Windows 実機のエクスプローラー、タスクバー、ウインドウ左上での表示。
+
 ## Windows 実機での再検証（2026-12-30）
 
 対象は `7bafb7e`、Windows x64、Go 1.27.5。リポジトリ直下で `go test -count=1 -cover ./...`、`go vet ./...`、`go run ./buildtools` が成功。上書き許可のリセットは `node --test tests/overwrite.cjs` で模擬確認した。

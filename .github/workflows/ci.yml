@@ -23,6 +23,8 @@ jobs:
       - run: node --test tests/overwrite.cjs
       - run: go run ./buildtools
       - if: runner.os == 'macOS'
-        run: codesign --verify --strict dist/DeckReel.app
+        run: |
+          codesign --verify --strict dist/DeckReel.app
+          test -s dist/DeckReel.app/Contents/Resources/DeckReel.icns
       - if: runner.os == 'Windows'
         run: if (!(Test-Path -PathType Leaf dist/DeckReel.exe)) { throw 'Missing dist/DeckReel.exe' }

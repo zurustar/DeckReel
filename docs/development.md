@@ -19,6 +19,14 @@ go run ./buildtools
 
 Go の依存関係が揃っていれば `GOPROXY=off` の環境で `go run ./buildtools -offline` を使えます。Node.js、Wails CLI は不要です。
 
+### アプリのアイコン
+
+元の絵は `buildtools/icon/deckreel.svg`、それを 1024×1024 にした `buildtools/icon/deckreel.png` をビルドに使います。`go run ./buildtools` がこの PNG から、Mac では `DeckReel.app/Contents/Resources/DeckReel.icns`、Windows では実行ファイルに埋め込むアイコンリソース（`cmd/deckreel/rsrc_windows_amd64.syso`、ビルド後に削除）を作ります。外部ツールや追加の Go モジュールは使いません。絵を変えたときは、Mac で SVG から PNG を作り直して両方をコミットしてください。
+
+```sh
+sips -s format png -z 1024 1024 buildtools/icon/deckreel.svg --out buildtools/icon/deckreel.png
+```
+
 ## 変換処理
 
 Windows は PowerShell の COM 操作で画像を取得し、Mac は AppleScript で書き出した PDF を Core Graphics で画像化する。読み辞書は旧 Swift 版と同じ JSON 配列を指定できる。動画を作成するたびに対象スライドすべての映像と音声を作り直す。作業中は一時的にディスク容量を使い、完了・中止・エラー時に作業フォルダーを削除する。強制終了時には一時ファイルが残る場合がある。旧版のスライドキャッシュは読み込まず、自動削除もしない。
@@ -117,7 +125,7 @@ go test -tags "production,desktop" -count=1 ./...
 | `internal/app/` | Wails との連携、動画生成、PowerPoint 連携、ツール更新 |
 | `internal/fftools/`、`internal/pptx/`、`internal/voicevox/` | 配布ファイルの検証、資料の解析、音声合成 |
 | `frontend/` | 画面と埋め込み対象の定義 |
-| `buildtools/` | 両 OS 向けのビルド処理 |
+| `buildtools/` | 両 OS 向けのビルド処理とアプリのアイコン |
 | `tests/` | 画面や PowerPoint の検証。Go の単体テストは対象パッケージ内に配置 |
 | `docs/` | 移植計画、引き継ぎメモ |
 | `dist/`、`work/` | アプリの出力先と検証用の作業場所。どちらも Git 管理外 |
